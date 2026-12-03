@@ -52,7 +52,9 @@ struct HomeView: View {
                 case .inventory: InventoryView()
                 case .tradeCalculator: TradeCalculatorView()
                 case .risk: RiskView()
-                default: PlaceholderView(section: section)
+                case .marketPulse: MarketPulseView()
+                case .tradeAds: TradeAdsView()
+                case .whatChanged: WhatChangedView()
                 }
             }
             .toolbar(.hidden, for: .navigationBar)

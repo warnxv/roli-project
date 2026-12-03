@@ -1,0 +1,137 @@
+import Foundation
+
+/// Any JSON value, for Rolimons' mixed-type arrays.
+enum JSONValue: Decodable {
+    case number(Double), string(String), bool(Bool), array([JSONValue]), object([String: JSONValue]), null
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else if let o = try? c.decode([String: JSONValue].self) { self = .object(o) }
+        else { self = .null }
+    }
+
+    var int: Int? { if case let .number(n) = self { return Int(n) } else { return nil } }
+    var int64: Int64? { if case let .number(n) = self { return Int64(n) } else { return nil } }
+    var string: String? { if case let .string(s) = self { return s } else { return nil } }
+    var array: [JSONValue]? { if case let .array(a) = self { return a } else { return nil } }
+    var object: [String: JSONValue]? { if case let .object(o) = self { return o } else { return nil } }
+}
+
+struct TradeAd: Codable, Identifiable, Equatable {
+    struct Side: Codable, Equatable {
+        var items: [Int64]
+        var robux: Int
+        var tags: [Int]
+    }
+
+    let id: Int64
+    let postedAt: Date
+    let userId: Int64
+    let username: String
+    let offer: Side
+    let request: Side
+
+    /// Rolimons request tag IDs.
+    static let tagNames: [Int: String] = [
+        1: "Any", 2: "Demand", 3: "Rares", 4: "Robux", 5: "Upgrade",
+        6: "Downgrade", 7: "RAP", 8: "Wishlist", 9: "Projecteds", 10: "Adds",
+    ]
+
+    func involves(_ owned: Set<Int64>) -> Bool {
+        offer.items.contains(where: owned.contains) || request.items.contains(where: owned.contains)
+    }
+}
+
+struct MarketActivity: Codable, Identifiable, Equatable {
+    /// Rolimons activity type: 0 = price update, 1 = sale (RAP update).
+    let kind: Int
+    let date: Date
+    let assetId: Int64
+    let amount: Int
+
+    var id: String { "\(assetId)-\(kind)-\(Int(date.timeIntervalSince1970))" }
+    var label: String { kind == 1 ? "Sold, RAP now" : "Price" }
+}
+
+enum RolimonsMarket {
+    private struct AdsResponse: Decodable {
+        let success: Bool
+        let trade_ads: [[JSONValue]]
+    }
+
+    private struct ActivityResponse: Decodable {
+        let success: Bool
+        let activities: [[JSONValue]]
+    }
+
+    struct Cached<T: Codable>: Codable {
+        let fetchedAt: Date
+        let entries: [T]
+    }
+
+    // MARK: Parsing
+
+    static func parseAd(_ fields: [JSONValue]) -> TradeAd? {
+        guard fields.count >= 6, let id = fields[0].int64, let time = fields[1].int else { return nil }
+        func side(_ value: JSONValue) -> TradeAd.Side {
+            let o = value.object ?? [:]
+            return TradeAd.Side(
+                items: (o["items"]?.array ?? []).compactMap(\.int64),
+                robux: o["robux"]?.int ?? 0,
+                tags: (o["tags"]?.array ?? []).compactMap(\.int)
+            )
+        }
+        return TradeAd(id: id,
+                       postedAt: Date(timeIntervalSince1970: TimeInterval(time)),
+                       userId: fields[2].int64 ?? 0,
+                       username: fields[3].string ?? "?",
+                       offer: side(fields[4]),
+                       request: side(fields[5]))
+    }
+
+    static func parseActivity(_ fields: [JSONValue]) -> MarketActivity? {
+        guard fields.count >= 4, let time = fields[0].int, let kind = fields[1].int,
+              let asset = fields[2].int64, let amount = fields[3].int else { return nil }
+        return MarketActivity(kind: kind, date: Date(timeIntervalSince1970: TimeInterval(time)), assetId: asset, amount: amount)
+    }
+
+    // MARK: Cached fetching
+
+    /// Recent trade ads, newest first. Cached on disk for `maxAge`.
+    static func recentAds(maxAge: TimeInterval) async throws -> Cached<TradeAd> {
+        try await cached("rolimons_ads.json", maxAge: maxAge) {
+            let r = try await HTTP.get(URL(string: "https://api.rolimons.com/tradeads/v1/getrecentads")!, as: AdsResponse.self)
+            guard r.success else { throw APIError.badResponse("Rolimons reported an error.") }
+            return r.trade_ads.compactMap(parseAd).sorted { $0.postedAt > $1.postedAt }
+        }
+    }
+
+    /// Recent market activity, newest first. Cached on disk for `maxAge`.
+    static func recentActivity(maxAge: TimeInterval) async throws -> Cached<MarketActivity> {
+        try await cached("rolimons_activity.json", maxAge: maxAge) {
+            let r = try await HTTP.get(URL(string: "https://api.rolimons.com/market/v1/dealactivity")!, as: ActivityResponse.self)
+            guard r.success else { throw APIError.badResponse("Rolimons reported an error.") }
+            return r.activities.compactMap(parseActivity).sorted { $0.date > $1.date }
+        }
+    }
+
+    /// Returns the cache when fresh enough; otherwise fetches. Falls back to an older cache if the fetch fails.
+    private static func cached<T: Codable>(_ file: String, maxAge: TimeInterval,
+                                           fetch: () async throws -> [T]) async throws -> Cached<T> {
+        let existing: Cached<T>? = Disk.load(Cached<T>.self, from: file)
+        if let existing, Date().timeIntervalSince(existing.fetchedAt) < maxAge { return existing }
+        do {
+            let fresh = Cached(fetchedAt: Date(), entries: try await fetch())
+            Disk.save(fresh, to: file)
+            return fresh
+        } catch {
+            if let existing { return existing }
+            throw error
+        }
+    }
+}

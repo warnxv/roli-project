@@ -53,6 +53,7 @@ enum RolimonsAPI {
         do {
             let fresh = try await fetch()
             Disk.save(fresh, to: cacheFile)
+            MarketSnapshots.record(fresh)
             return fresh
         } catch {
             if let cached { return cached }

@@ -4,15 +4,18 @@ import SwiftUI
 @MainActor
 final class ItemCatalog: ObservableObject {
     @Published private(set) var items: [CatalogItem] = []
+    @Published private(set) var byId: [Int64: CatalogItem] = [:]
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
-    func reload() async {
+    /// Re-reads the cached list, fetching from Rolimons only if it's older than `maxAge`.
+    func reload(maxAge: TimeInterval = .greatestFiniteMagnitude) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            items = CatalogItem.all(from: try await RolimonsAPI.cachedOrFetch())
+            items = CatalogItem.all(from: try await RolimonsAPI.items(maxAge: maxAge))
+            byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
