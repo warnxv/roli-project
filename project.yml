@@ -1,0 +1,30 @@
+# XcodeGen spec. CI runs `xcodegen generate` to produce RoliTest.xcodeproj,
+# so no hand-edited .xcodeproj lives in the repo.
+name: RoliTest
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  RoliTest:
+    type: application
+    platform: iOS
+    sources:
+      - RoliTest
+    settings:
+      base:
+        # Keep this identical across builds so a new IPA installs over the old app.
+        PRODUCT_BUNDLE_IDENTIFIER: com.warnxv.rolitest
+        PRODUCT_NAME: RoliTest
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: RoliTest
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""

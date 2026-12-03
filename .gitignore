@@ -60,3 +60,8 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# RoliTest: the Xcode project is generated from project.yml by XcodeGen in CI
+RoliTest.xcodeproj/
+build/
+Payload/
