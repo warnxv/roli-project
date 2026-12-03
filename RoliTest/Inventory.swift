@@ -94,7 +94,9 @@ enum InventoryService {
         for (assetId, copies) in grouped {
             let key = String(assetId)
             let rolimonsItem = rolimons.items[key]
-            let rap = copies.first?.recentAveragePrice ?? rolimonsItem?.rap ?? 0
+            // Ownership comes only from Roblox; value and RAP come from Rolimons
+            // (Roblox's RAP is a fallback for items Rolimons doesn't list).
+            let rap = rolimonsItem?.rap ?? copies.first?.recentAveragePrice ?? 0
             let value = rolimonsItem?.value ?? rap
             rows.append(InventoryRow(
                 assetId: assetId,

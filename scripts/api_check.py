@@ -26,6 +26,10 @@ if d:
     asset_ids = [x["assetId"] for x in d["data"]]
     print("collectibles:", s, "count(page1)=", len(d["data"]), "next=", bool(d.get("nextPageCursor")),
           "keys=", sorted(d["data"][0].keys()) if d["data"] else None)
+    for x in d["data"]:
+        s2, o = get(f"https://inventory.roblox.com/v1/users/{USER}/items/Asset/{x['assetId']}/is-owned")
+        print("  owned item:", x["name"], "| assetId", x["assetId"], "| userAssetId", x["userAssetId"],
+              "| serial", x.get("serialNumber"), "| onHold", x.get("isOnHold"), "| is-owned:", s2, o)
 else:
     print("collectibles:", s)
 
