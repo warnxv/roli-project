@@ -35,7 +35,7 @@ struct TradeFinderView: View {
         .darkNavigationBar("Trade Finder")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Clear") { give = []; get = [] }.foregroundColor(Theme.text)
+                Button("Clear") { give = []; get = [] }.foregroundColor(Theme.accent)
             }
         }
         .sheet(item: $pickingSide) { side in
@@ -150,7 +150,7 @@ struct TradeFinderView: View {
             } else if get.count >= maxItems {
                 darkRow { note("\"You get\" is full (\(maxItems) items).") }
             } else if list.isEmpty {
-                darkRow { note("Nothing fills the gap\(their.inventory == nil ? "" : " from their inventory") right now.") }
+                emptyRow("scope", "Nothing fills the gap\(their.inventory == nil ? "" : " from their inventory") right now.")
             }
             ForEach(list) { rec in
                 darkRow {
@@ -246,7 +246,7 @@ struct FinderAdsView: View {
         List {
             Section {
                 if loading && !loaded { PlaceholderRows() }
-                if loaded && ads.isEmpty { darkRow { note("No ads match this trade right now.") } }
+                if loaded && ads.isEmpty { emptyRow("megaphone", "No ads match this trade right now.") }
                 if failures > 0 { darkRow { note("\(failures) source\(failures == 1 ? "" : "s") skipped.") } }
             }
             ForEach(ads) { ad in

@@ -48,7 +48,7 @@ struct TradeCalculatorView: View {
         .darkNavigationBar("Trade Calculator")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Clear") { trade.clear() }.foregroundColor(Theme.text)
+                Button("Clear") { trade.clear() }.foregroundColor(Theme.accent)
             }
         }
         .sheet(item: $pickingSide) { side in

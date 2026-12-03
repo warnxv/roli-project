@@ -11,8 +11,7 @@ extension View {
     func cardList() -> some View {
         listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .fadeInOnAppear()
+            .background(Theme.backgroundGradient.ignoresSafeArea())
     }
 
     /// Standalone rounded card (outside lists).
@@ -21,6 +20,13 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card)
             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .hairlineBorder()
+    }
+
+    /// 1 px border used on cards instead of shadows.
+    func hairlineBorder(radius: CGFloat = Theme.cornerRadius) -> some View {
+        overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(Theme.hairline, lineWidth: 1))
     }
 
     /// Inline dark navigation bar used by every page.
@@ -28,7 +34,7 @@ extension View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
-            .toolbarBackground(Theme.background, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }
@@ -50,4 +56,29 @@ func sectionTitle(_ title: String) -> some View {
 /// Small secondary note text.
 func note(_ text: String) -> some View {
     Text(text).font(.footnote).foregroundColor(Theme.muted)
+}
+
+/// Small icon plus one short line, for empty lists.
+struct EmptyState: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .regular))
+                .foregroundColor(Theme.faint)
+            Text(text)
+                .font(.subheadline)
+                .foregroundColor(Theme.muted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 22)
+    }
+}
+
+/// Empty state as a list row.
+func emptyRow(_ icon: String, _ text: String) -> some View {
+    darkRow { EmptyState(icon: icon, text: text) }
 }

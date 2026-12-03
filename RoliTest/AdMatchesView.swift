@@ -11,6 +11,8 @@ struct AdMatchesView: View {
     @State private var loaded = false
     @State private var alertsOn = AdAlertStore.load().enabled
     @State private var alertNote: String?
+    /// Ads already seen before this visit; anything else gets a "New" badge.
+    @State private var seenBefore = AdMatchSeen.load()
 
     private var owned: Set<Int64> { Set(inventory.state?.rows.map(\.assetId) ?? []) }
 
@@ -21,7 +23,7 @@ struct AdMatchesView: View {
                     Toggle(isOn: Binding(get: { alertsOn }, set: { setAlerts($0) })) {
                         Text("Notify me about new ads").font(.subheadline).foregroundColor(Theme.text)
                     }
-                    .tint(Theme.muted)
+                    .tint(Theme.accent)
                 }
                 if let alertNote { darkRow { note(alertNote) } }
             } footer: {
@@ -32,7 +34,7 @@ struct AdMatchesView: View {
                 if loading && !loaded {
                     PlaceholderRows()
                 } else if loaded && matches.isEmpty {
-                    darkRow { note(owned.isEmpty ? "Your inventory hasn't loaded yet." : "No ads are requesting your items right now.") }
+                    emptyRow("tray", owned.isEmpty ? "Your inventory hasn't loaded yet." : "No ads want your items right now.")
                 }
                 if failures > 0 {
                     darkRow { note("\(failures) source\(failures == 1 ? "" : "s") couldn't be read and were skipped.") }
@@ -48,19 +50,22 @@ struct AdMatchesView: View {
                 Section {
                     darkRow {
                         AdCard(ad: match.ad, catalog: catalog.byId, values: catalog.byId.mapValues(\.value),
-                               owned: owned, footer: AnyView(OverpayFooter(match: match)))
+                               owned: owned, footer: AnyView(OverpayFooter(match: match)),
+                               isNew: !seenBefore.contains(match.id))
                     }
                 }
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .cardList()
         .refreshable { await load(force: true) }
+        .onDisappear { AdMatchSeen.save(seenBefore.union(matches.map(\.id))) }
         .darkNavigationBar("Trade Ad Matches")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button { Task { await load(force: true) } } label: {
                     if loading { ProgressView().tint(Theme.text) }
-                    else { Image(systemName: "arrow.clockwise").foregroundColor(Theme.text) }
+                    else { Image(systemName: "arrow.clockwise").foregroundColor(Theme.accent) }
                 }
                 .disabled(loading)
             }

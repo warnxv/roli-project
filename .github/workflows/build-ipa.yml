@@ -37,7 +37,7 @@ jobs:
           build changes_tests RoliTest/WhatChanged.swift tests/changes/main.swift
           build market_tests RoliTest/RolimonsMarket.swift tests/market/main.swift
           build item_tests RoliTest/ItemHistory.swift RoliTest/RolimonsMarket.swift RoliTest/RolimonsItemHistory.swift tests/items/main.swift
-          build feature_tests RoliTest/TradeVerdict.swift RoliTest/RolimonsMarket.swift RoliTest/CounterOffer.swift RoliTest/TradeFinder.swift RoliTest/PlayerInventory.swift RoliTest/AdAlertsCore.swift RoliTest/ItemSearchSort.swift tests/features/main.swift
+          build feature_tests RoliTest/TradeVerdict.swift RoliTest/RolimonsMarket.swift RoliTest/CounterOffer.swift RoliTest/TradeFinder.swift RoliTest/PlayerInventory.swift RoliTest/AdAlertsCore.swift RoliTest/ItemSearchSort.swift RoliTest/HomeStats.swift RoliTest/WhatChanged.swift tests/features/main.swift
 
       - name: Ad alert script (dry run)
         env:

@@ -27,7 +27,7 @@ struct MarketPulseView: View {
         Section {
             if let pair = lastTwo {
                 let moves = MarketSnapshots.biggestMoves(from: pair.old, to: pair.new)
-                if moves.isEmpty { darkRow { note("No value changes.") } }
+                if moves.isEmpty { emptyRow("waveform.path.ecg", "No value changes.") }
                 ForEach(moves) { move in
                     darkRow {
                         ItemLink(id: Int64(move.id) ?? 0, name: move.name) {
@@ -88,7 +88,7 @@ struct MarketPulseView: View {
     private var activitySection: some View {
         Section {
             if let activity {
-                if activity.entries.isEmpty { darkRow { note("No recent activity.") } }
+                if activity.entries.isEmpty { emptyRow("clock", "No recent activity.") }
                 ForEach(activity.entries) { entry in
                     let name = catalog.byId[entry.assetId]?.name ?? "Item \(entry.assetId)"
                     darkRow {

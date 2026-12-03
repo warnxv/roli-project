@@ -126,6 +126,31 @@ do {
     check(changes.count == 1 && abs((changes[1] ?? 0) - 10) < 0.01, "recent changes use the last week only (\(changes))")
 }
 
+// MARK: Home stats
+do {
+    let now = Date(timeIntervalSince1970: 2_000_000_000)
+    let h: Double = 3600
+    let pts = [HomeStats.Point(date: now.addingTimeInterval(-50 * h), value: 900),
+               HomeStats.Point(date: now.addingTimeInterval(-30 * h), value: 1_000),
+               HomeStats.Point(date: now.addingTimeInterval(-2 * h), value: 1_100)]
+    let c = HomeStats.change(history: pts, current: 1_200, now: now)
+    check(c?.delta == 200 && c?.since == now.addingTimeInterval(-30 * h), "change since the last snapshot a day or more old")
+    let young = HomeStats.change(history: [pts[2]], current: 1_200, now: now)
+    check(young?.delta == 100, "falls back to the oldest snapshot")
+    check(HomeStats.change(history: [], current: 5, now: now) == nil, "no history, no change")
+    let week = HomeStats.series(history: pts + [HomeStats.Point(date: now.addingTimeInterval(-200 * h), value: 500)],
+                                current: 1_200, now: now)
+    check(week == [500, 900, 1_000, 1_100, 1_200], "7-day series starts with value in force (\(week))")
+    let long = HomeStats.series(history: (0..<500).map { HomeStats.Point(date: now.addingTimeInterval(Double(-$0) * 60), value: $0) },
+                                current: 7, now: now, maxPoints: 48)
+    check(long.count == 48 && long.last == 7, "series downsampled to 48 and ends at current")
+    let items = HomeStats.itemSeries([(date: now.addingTimeInterval(-h), values: ["5": 10]), (date: now, values: ["5": 12, "6": 3])],
+                                     ids: [5, 6, 7], current: [5: 13], now: now)
+    check(items[5] == [10, 12, 13] && items[6] == [3] && items[7] == [], "per-item sparklines")
+    check(HomeStats.total(["1": Holding(name: "a", count: 2, value: 100, rap: 90)]) == 200, "holdings total counts copies")
+    check(ShortFormat.agoPhrase(now, now: now) == "just now" && ShortFormat.agoPhrase(now.addingTimeInterval(-2 * h), now: now) == "2h ago", "ago phrases")
+}
+
 // MARK: Live: item trades page, other player inventory
 do {
     let page = try await RolimonsMarket.itemPageAds(527365852, maxAge: 0)

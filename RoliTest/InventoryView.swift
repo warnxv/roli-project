@@ -35,6 +35,7 @@ struct InventoryContentView: View {
     let state: InventoryState
     let errorMessage: String?
     let refresh: () async -> Void
+    @State private var sparks: [Int64: [Int]] = [:]
 
     var body: some View {
         List {
@@ -48,16 +49,14 @@ struct InventoryContentView: View {
 
             Section {
                 if state.rows.isEmpty {
-                    darkRow {
-                        note(state.inventoryHidden
-                             ? "Couldn't read your inventory. It may be private. Set inventory visibility to Everyone in Roblox privacy settings."
-                             : "No limiteds found. If you do own limiteds, your inventory may be private.")
-                            .padding(.vertical, 8)
-                    }
+                    emptyRow(state.inventoryHidden ? "lock" : "shippingbox",
+                             state.inventoryHidden
+                             ? "Your inventory is private. Set it to Everyone in Roblox privacy settings."
+                             : "No limiteds found.")
                 } else {
                     ForEach(state.rows) { item in
                         darkRow {
-                            ItemLink(id: item.assetId, name: item.name) { ItemRow(item: item) }
+                            ItemLink(id: item.assetId, name: item.name) { ItemRow(item: item, spark: sparks[item.assetId] ?? []) }
                         }
                     }
                 }
@@ -67,6 +66,15 @@ struct InventoryContentView: View {
         }
         .cardList()
         .refreshable { await refresh() }
+        .onAppear { loadSparks() }
+        .onChange(of: state.fetchedAt) { _ in loadSparks() }
+    }
+
+    /// 7-day value line per item, from saved inventory snapshots.
+    private func loadSparks() {
+        let snaps = SnapshotStore.all().map { (date: $0.takenAt, values: $0.values) }
+        sparks = HomeStats.itemSeries(snaps, ids: state.rows.map(\.assetId),
+                                      current: Dictionary(state.rows.map { ($0.assetId, $0.value) }, uniquingKeysWith: { a, _ in a }))
     }
 
     private var header: some View {
@@ -98,7 +106,7 @@ struct InventoryContentView: View {
                     .foregroundColor(Theme.muted)
                 HStack(spacing: 6) {
                     Text(state.totalValue.formatted())
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.system(size: 30, weight: .bold).monospacedDigit())
                         .foregroundColor(Theme.text)
                         .valueFade(state.totalValue)
                     TrendArrow(trend: state.totalValueTrend)
@@ -127,6 +135,7 @@ struct InventoryContentView: View {
 
 private struct ItemRow: View {
     let item: InventoryRow
+    let spark: [Int]
 
     var body: some View {
         HStack(spacing: 12) {
@@ -146,12 +155,15 @@ private struct ItemRow: View {
 
             Spacer(minLength: 8)
 
+            Sparkline(values: spark)
+                .frame(width: 44, height: 18)
+
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 4) {
                     TrendArrow(trend: item.valueTrend)
                         .valueFade(item.valueTrend)
                     Text(item.value.formatted())
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 16, weight: .medium).monospacedDigit())
                         .foregroundColor(Theme.text)
                         .valueFade(item.value)
                 }

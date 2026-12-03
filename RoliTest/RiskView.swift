@@ -48,7 +48,7 @@ struct RiskView: View {
         .darkNavigationBar("Risk")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Clear") { risk.clear() }.foregroundColor(Theme.text)
+                Button("Clear") { risk.clear() }.foregroundColor(Theme.accent)
             }
         }
         .sheet(item: $pickingSide) { side in

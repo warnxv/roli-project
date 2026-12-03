@@ -13,6 +13,15 @@ struct RoliTestApp: App {
     /// True only for a fresh launch; returning from the background never shows it again.
     @State private var showLaunch = true
 
+    init() {
+        // Segmented pickers: accent for the active segment, quiet grays otherwise.
+        let seg = UISegmentedControl.appearance()
+        seg.selectedSegmentTintColor = UIColor(red: 155 / 255, green: 140 / 255, blue: 1, alpha: 0.28)
+        seg.backgroundColor = UIColor(white: 1, alpha: 0.04)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor(white: 0.93, alpha: 1)], for: .selected)
+        seg.setTitleTextAttributes([.foregroundColor: UIColor(white: 0.6, alpha: 1)], for: .normal)
+    }
+
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -27,6 +36,8 @@ struct RoliTestApp: App {
                 }
             }
             .background(Theme.background.ignoresSafeArea())
+            .tint(Theme.accent)
+            .modifier(MonospacedDigits())
                 .environmentObject(inventory)
                 .environmentObject(catalog)
                 .environmentObject(trade)
@@ -59,5 +70,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound, .list])
+    }
+}
+
+/// Monospaced digits everywhere (iOS 16.4+); key numbers also set it on their fonts for older versions.
+private struct MonospacedDigits: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.monospacedDigit()
+        } else {
+            content
+        }
     }
 }

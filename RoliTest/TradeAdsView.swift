@@ -34,7 +34,7 @@ struct TradeAdsView: View {
             if ads != nil {
                 if shown.isEmpty {
                     Section {
-                        darkRow { note(filterItem == nil ? "No recent ads." : "No recent ads are requesting this item.") }
+                        emptyRow("megaphone", filterItem == nil ? "No recent ads." : "No recent ads want this item.")
                     }
                 }
                 ForEach(shown) { ad in
@@ -57,7 +57,7 @@ struct TradeAdsView: View {
                     if loading {
                         ProgressView().tint(Theme.text)
                     } else {
-                        Image(systemName: "arrow.clockwise").foregroundColor(Theme.text)
+                        Image(systemName: "arrow.clockwise").foregroundColor(Theme.accent)
                     }
                 }
                 .disabled(loading)
@@ -123,6 +123,7 @@ struct AdCard: View {
     let owned: Set<Int64>
     /// Replaces the default "+x%" badge (Trade Ad Matches shows overpay instead).
     var footer: AnyView? = nil
+    var isNew = false
 
     var body: some View {
         let offerTotal = TradeAd.total(ad.offer, values: values)
@@ -134,6 +135,15 @@ struct AdCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(Theme.text)
                     .lineLimit(1)
+                if isNew {
+                    Text("New")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(Theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Theme.accent.opacity(0.14))
+                        .clipShape(Capsule())
+                }
                 Spacer()
                 Text(ShortFormat.ago(ad.postedAt))
                     .font(.caption)
@@ -223,7 +233,7 @@ struct AdCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.caption2).foregroundColor(Theme.faint)
             Text(value > 0 ? value.formatted() : "–")
-                .font(.caption.weight(.semibold))
+                .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundColor(Theme.text)
         }
     }
