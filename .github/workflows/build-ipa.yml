@@ -25,6 +25,10 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Discover Rolimons endpoints (temporary)
+        continue-on-error: true
+        run: python3 scripts/discover.py
+
       - name: Logic tests
         run: |
           swiftc -target "$(uname -m)-apple-macos13" -o /tmp/trade_tests \
