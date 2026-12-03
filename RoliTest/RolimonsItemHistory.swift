@@ -41,7 +41,7 @@ struct RolimonsItemHistory: Codable {
 
     /// Parses `var history_data = {...}` (RAP over time) and `var value_changes = [...]` (type 1 = value).
     static func parse(html: String, now: Date = Date()) -> RolimonsItemHistory? {
-        guard let historyData = jsonVariable("history_data", in: html),
+        guard let historyData = PageData.jsonVariable("history_data", in: html),
               let history = try? JSONSerialization.jsonObject(with: historyData) as? [String: Any],
               let timestamps = history["timestamp"] as? [NSNumber],
               let raps = history["rap"] as? [Any] else { return nil }
@@ -53,7 +53,7 @@ struct RolimonsItemHistory: Codable {
         }
 
         var valuePairs: [[Int]] = []
-        if let changesData = jsonVariable("value_changes", in: html),
+        if let changesData = PageData.jsonVariable("value_changes", in: html),
            let changes = try? JSONSerialization.jsonObject(with: changesData) as? [[Any]] {
             for change in changes where change.count >= 4 {
                 guard (change[1] as? NSNumber)?.intValue == 1,
@@ -64,36 +64,5 @@ struct RolimonsItemHistory: Codable {
         return RolimonsItemHistory(fetchedAt: now,
                                    values: valuePairs.sorted { $0[0] < $1[0] },
                                    raps: rapPairs.sorted { $0[0] < $1[0] })
-    }
-
-    /// The JSON literal assigned to `var <name> =` in the page, found by bracket matching.
-    static func jsonVariable(_ name: String, in html: String) -> Data? {
-        guard let marker = html.range(of: "var \(name)") else { return nil }
-        let bytes = Array(html.utf8[marker.upperBound...].prefix(20_000_000))
-        var i = 0
-        while i < bytes.count, bytes[i] == UInt8(ascii: " ") || bytes[i] == UInt8(ascii: "=") { i += 1 }
-        guard i < bytes.count, bytes[i] == UInt8(ascii: "{") || bytes[i] == UInt8(ascii: "[") else { return nil }
-
-        let start = i
-        var depth = 0
-        var inString = false
-        var escaped = false
-        while i < bytes.count {
-            let c = bytes[i]
-            if inString {
-                if escaped { escaped = false }
-                else if c == UInt8(ascii: "\\") { escaped = true }
-                else if c == UInt8(ascii: "\"") { inString = false }
-            } else if c == UInt8(ascii: "\"") {
-                inString = true
-            } else if c == UInt8(ascii: "{") || c == UInt8(ascii: "[") {
-                depth += 1
-            } else if c == UInt8(ascii: "}") || c == UInt8(ascii: "]") {
-                depth -= 1
-                if depth == 0 { return Data(bytes[start...i]) }
-            }
-            i += 1
-        }
-        return nil
     }
 }

@@ -9,7 +9,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - RoliTest
+      - path: RoliTest
+        excludes:
+          - Info.plist
     settings:
       base:
         # Keep this identical across builds so a new IPA installs over the old app.
@@ -20,6 +22,8 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
+        # Extra keys (background refresh) merged into the generated Info.plist.
+        INFOPLIST_FILE: RoliTest/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: RoliTest
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark

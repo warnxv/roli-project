@@ -49,10 +49,16 @@ struct HomeView: View {
                 case .marketPulse: MarketPulseView()
                 case .tradeAds: TradeAdsView()
                 case .whatChanged: WhatChangedView()
+                case .itemSearch: ItemSearchView()
+                case .adMatches: AdMatchesView()
+                case .tradeFinder: TradeFinderView()
                 }
             }
             .navigationDestination(for: ItemRoute.self) { route in
                 ItemDetailView(route: route)
+            }
+            .navigationDestination(for: FinderAdsRoute.self) { route in
+                FinderAdsView(route: route)
             }
         }
         .tint(Theme.text)

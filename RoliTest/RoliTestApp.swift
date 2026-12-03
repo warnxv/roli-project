@@ -9,6 +9,7 @@ struct RoliTestApp: App {
     @StateObject private var trade = TradeStore()
     @StateObject private var risk = RiskStore()
     @StateObject private var thumbnails = ThumbnailStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -18,6 +19,13 @@ struct RoliTestApp: App {
                 .environmentObject(trade)
                 .environmentObject(risk)
                 .environmentObject(thumbnails)
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { AdAlerts.schedule() }
+        }
+        .backgroundTask(.appRefresh(AdAlerts.taskId)) {
+            await AdAlerts.check()
+            AdAlerts.schedule()
         }
     }
 }

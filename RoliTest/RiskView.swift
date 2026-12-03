@@ -55,7 +55,7 @@ struct RiskView: View {
             Group {
                 switch side {
                 case .give:
-                    OwnedItemPickerSheet(inventory: inventory, catalog: catalog, risk: risk) { risk.add($0, to: .give) }
+                    OwnedItemPickerSheet(inventory: inventory, catalog: catalog, used: risk.givingCount(of:)) { risk.add($0, to: .give) }
                 case .get:
                     ItemPickerSheet(catalog: catalog) { risk.add($0, to: .get) }
                 }
@@ -140,7 +140,8 @@ struct RiskView: View {
 struct OwnedItemPickerSheet: View {
     @ObservedObject var inventory: InventoryStore
     @ObservedObject var catalog: ItemCatalog
-    @ObservedObject var risk: RiskStore
+    /// Copies of an item already picked.
+    let used: (Int64) -> Int
     let onPick: (CatalogItem) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -161,7 +162,7 @@ struct OwnedItemPickerSheet: View {
                         ForEach(rows) { row in
                             let item = CatalogItem.owned(assetId: row.assetId, name: row.name,
                                                          value: row.value, rap: row.rap, lookup: lookup)
-                            let available = row.count - risk.givingCount(of: row.assetId)
+                            let available = row.count - used(row.assetId)
                             darkRow {
                                 Button {
                                     onPick(item)

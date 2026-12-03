@@ -33,6 +33,8 @@ struct TradeCalculatorView: View {
     @EnvironmentObject private var trade: TradeStore
     @EnvironmentObject private var catalog: ItemCatalog
     @EnvironmentObject private var thumbnails: ThumbnailStore
+    @EnvironmentObject private var inventory: InventoryStore
+    @StateObject private var their = TheirInventoryModel()
     @State private var pickingSide: TradeSide?
 
     var body: some View {
@@ -40,6 +42,7 @@ struct TradeCalculatorView: View {
             side(.give, items: trade.give)
             side(.get, items: trade.get)
             summary
+            counterOffer
         }
         .cardList()
         .darkNavigationBar("Trade Calculator")
@@ -51,6 +54,52 @@ struct TradeCalculatorView: View {
         .sheet(item: $pickingSide) { side in
             ItemPickerSheet(catalog: catalog) { trade.add($0, to: side) }
                 .environmentObject(thumbnails)
+        }
+        .task { await inventory.loadIfStale() }
+    }
+
+    private var suggestions: [CounterSuggestion] {
+        CounterOffer.suggestions(
+            give: trade.give.map(\.item), get: trade.get.map(\.item),
+            myItems: ownedCatalogItems(inventory.state?.rows ?? [], lookup: catalog.byId),
+            theirItems: their.inventory.map { catalogItems(of: $0, lookup: catalog.byId) })
+    }
+
+    private var counterOffer: some View {
+        let list = suggestions
+        let unfair = TradeVerdict.evaluate(give: trade.give.totalValue, get: trade.get.totalValue)
+            .map { $0 != .fair } ?? false
+        return Section {
+            darkRow { TheirUsernameRow(model: their) }
+            if unfair {
+                if list.isEmpty {
+                    darkRow { note("No single change makes this fair.") }
+                }
+                ForEach(list) { suggestion in
+                    darkRow {
+                        Button { apply(suggestion) } label: { SuggestionLine(suggestion: suggestion) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        } header: {
+            sectionTitle("Counter-offer")
+        } footer: {
+            if unfair {
+                Text("Tap a suggestion to apply it. Uses your inventory\(their.inventory == nil ? "" : " and theirs").")
+                    .font(.caption2).foregroundColor(Theme.faint)
+            }
+        }
+    }
+
+    private func apply(_ suggestion: CounterSuggestion) {
+        switch suggestion.action {
+        case let .removeGive(item):
+            if let picked = trade.give.first(where: { $0.item.id == item.id }) { trade.remove(picked) }
+        case let .addGive(item):
+            trade.add(item, to: .give)
+        case let .addGet(item):
+            trade.add(item, to: .get)
         }
     }
 
@@ -123,5 +172,30 @@ struct AddButton: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// One counter-offer suggestion: thumbnail, what to do, resulting difference.
+struct SuggestionLine: View {
+    let suggestion: CounterSuggestion
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ItemThumb(id: suggestion.item.id, size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(suggestion.title)
+                    .font(.system(size: 14))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(2)
+                Text("Value \(suggestion.item.value.formatted())")
+                    .font(.caption)
+                    .foregroundColor(Theme.muted)
+            }
+            Spacer(minLength: 8)
+            Text(String(format: "%+.1f%%", suggestion.resultPercent))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(Theme.text)
+        }
+        .contentShape(Rectangle())
     }
 }

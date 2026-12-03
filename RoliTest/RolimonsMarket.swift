@@ -172,3 +172,82 @@ enum ShortFormat {
         return String(value)
     }
 }
+
+extension RolimonsMarket {
+    /// Ads on an item's Rolimons trades page (rolimons.com/itemtrades/{id}). They stay there long after
+    /// dropping off the 3-minute recent feed. Cached per item; Rolimons asks for light use, so callers
+    /// should keep `maxAge` generous and space out requests.
+    static func itemPageAds(_ assetId: Int64, maxAge: TimeInterval) async throws -> Cached<TradeAd> {
+        try await cached("rolimons_itemads_\(assetId).json", maxAge: maxAge) {
+            var request = URLRequest(url: URL(string: "https://www.rolimons.com/itemtrades/\(assetId)")!)
+            request.timeoutInterval = 30
+            request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+                             forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw APIError.http(status: status, url: request.url!) }
+            guard let html = String(data: data, encoding: .utf8) else { throw APIError.badResponse("Unreadable item trades page.") }
+            return try parseItemPageAds(html: html)
+        }
+    }
+
+    static func parseItemPageAds(html: String) throws -> [TradeAd] {
+        guard let json = PageData.jsonVariable("trade_ads", in: html),
+              let rows = try? JSONDecoder().decode([[JSONValue]].self, from: json) else {
+            throw APIError.badResponse("Couldn't find trade ads on the Rolimons item page.")
+        }
+        return rows.compactMap(parseAd).sorted { $0.postedAt > $1.postedAt }
+    }
+
+    /// Recent feed plus the item pages of the given items, de-duplicated, newest first.
+    /// Item pages are fetched one at a time, a moment apart; a failing page is skipped.
+    static func adsForItems(_ assetIds: [Int64], maxAge: TimeInterval) async -> (ads: [TradeAd], failures: Int, fetchedAt: Date?) {
+        var byId: [Int64: TradeAd] = [:]
+        var failures = 0
+        var newest: Date?
+        if let recent = try? await recentAds(maxAge: maxAge) {
+            for ad in recent.entries { byId[ad.id] = ad }
+            newest = recent.fetchedAt
+        } else {
+            failures += 1
+        }
+        for (index, id) in assetIds.enumerated() {
+            let wasCached = Disk.load(Cached<TradeAd>.self, from: "rolimons_itemads_\(id).json")
+                .map { Date().timeIntervalSince($0.fetchedAt) < maxAge } ?? false
+            if index > 0 && !wasCached { try? await Task.sleep(nanoseconds: 700_000_000) }
+            if let page = try? await itemPageAds(id, maxAge: maxAge) {
+                for ad in page.entries { byId[ad.id] = ad }
+                newest = max(newest ?? page.fetchedAt, page.fetchedAt)
+            } else {
+                failures += 1
+            }
+        }
+        return (byId.values.sorted { $0.postedAt > $1.postedAt }, failures, newest)
+    }
+}
+
+/// An ad requesting one or more of my items, with how much it overpays.
+struct AdMatch: Identifiable, Equatable {
+    let ad: TradeAd
+    let requestedOwned: [Int64]
+    let offerTotal: Int
+    let requestTotal: Int
+
+    var id: Int64 { ad.id }
+    var overpay: Int { offerTotal - requestTotal }
+    var percent: Double { requestTotal > 0 ? Double(overpay) / Double(requestTotal) * 100 : 0 }
+
+    /// Ads whose REQUEST side includes an item I own, ranked by overpay (value) highest first.
+    static func find(in ads: [TradeAd], owned: Set<Int64>, values: [Int64: Int]) -> [AdMatch] {
+        var seen = Set<Int64>()
+        return ads.compactMap { ad -> AdMatch? in
+            guard seen.insert(ad.id).inserted else { return nil }
+            let mine = ad.request.items.filter(owned.contains)
+            guard !mine.isEmpty else { return nil }
+            let request = TradeAd.total(ad.request, values: values)
+            guard request > 0 else { return nil }
+            return AdMatch(ad: ad, requestedOwned: mine, offerTotal: TradeAd.total(ad.offer, values: values), requestTotal: request)
+        }
+        .sorted { ($0.overpay, $0.ad.postedAt) > ($1.overpay, $1.ad.postedAt) }
+    }
+}

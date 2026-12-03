@@ -8,6 +8,9 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case marketPulse = "Market Pulse"
     case tradeAds = "Trade Ads"
     case whatChanged = "What Changed"
+    case itemSearch = "Item Search"
+    case adMatches = "Trade Ad Matches"
+    case tradeFinder = "Trade Finder"
 
     var id: String { rawValue }
     var title: String { rawValue }
@@ -21,6 +24,9 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .marketPulse: return "waveform.path.ecg"
         case .tradeAds: return "megaphone"
         case .whatChanged: return "clock.arrow.circlepath"
+        case .itemSearch: return "magnifyingglass"
+        case .adMatches: return "target"
+        case .tradeFinder: return "scope"
         }
     }
 }

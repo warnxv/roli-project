@@ -114,11 +114,13 @@ struct TradeAdsView: View {
 }
 
 /// One ad as a compact card: thumbnails with values, an arrow between the sides, totals and a badge.
-private struct AdCard: View {
+struct AdCard: View {
     let ad: TradeAd
     let catalog: [Int64: CatalogItem]
     let values: [Int64: Int]
     let owned: Set<Int64>
+    /// Replaces the default "+x%" badge (Trade Ad Matches shows overpay instead).
+    var footer: AnyView? = nil
 
     var body: some View {
         let offerTotal = TradeAd.total(ad.offer, values: values)
@@ -148,12 +150,16 @@ private struct AdCard: View {
 
             sideRow("Requesting", ad.request)
 
-            HStack(spacing: 10) {
-                totalLabel("Offer", offerTotal)
-                totalLabel("Request", requestTotal)
-                Spacer()
-                if let pct = TradeAd.percentForTaker(offer: offerTotal, request: requestTotal) {
-                    DifferenceBadge(percent: pct)
+            if let footer {
+                footer
+            } else {
+                HStack(spacing: 10) {
+                    totalLabel("Offer", offerTotal)
+                    totalLabel("Request", requestTotal)
+                    Spacer()
+                    if let pct = TradeAd.percentForTaker(offer: offerTotal, request: requestTotal) {
+                        DifferenceBadge(percent: pct)
+                    }
                 }
             }
         }
@@ -222,7 +228,7 @@ private struct AdCard: View {
 }
 
 /// "+12%" / "-8%" for whoever takes the ad. The only non-arrow use of green and red, as requested.
-private struct DifferenceBadge: View {
+struct DifferenceBadge: View {
     let percent: Double
 
     var body: some View {

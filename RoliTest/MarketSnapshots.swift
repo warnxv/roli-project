@@ -62,4 +62,17 @@ enum MarketSnapshots {
         let before = Set(old.projected)
         return new.projected.filter { !before.contains($0) }
     }
+
+    /// Value change per item (percent) from the oldest to the newest saved snapshot within `window`.
+    static func recentChanges(_ snapshots: [MarketSnapshot], window: TimeInterval = 7 * 86_400,
+                              now: Date = Date()) -> [Int64: Double] {
+        let recent = snapshots.filter { now.timeIntervalSince($0.takenAt) <= window }
+        guard let oldest = recent.first, let newest = recent.last, recent.count >= 2 else { return [:] }
+        var result: [Int64: Double] = [:]
+        for (key, value) in newest.values {
+            guard let before = oldest.values[key], before > 0, before != value, let id = Int64(key) else { continue }
+            result[id] = Double(value - before) / Double(before) * 100
+        }
+        return result
+    }
 }
