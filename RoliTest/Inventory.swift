@@ -86,7 +86,9 @@ enum InventoryService {
         case .privateInventory: owned = []; hidden = true
         }
 
-        let grouped = Dictionary(grouping: owned, by: \.assetId)
+        // Drop items Roblox no longer treats as limited (e.g. classic faces migrated to Dynamic Heads).
+        let stale = await LimitedStatus.nonLimitedAssets(among: Array(Set(owned.map(\.assetId))))
+        let grouped = Dictionary(grouping: owned.filter { !stale.contains($0.assetId) }, by: \.assetId)
         let thumbnails = await RobloxAPI.assetThumbnails(Array(grouped.keys))
         let previous = SnapshotStore.latest()
 
