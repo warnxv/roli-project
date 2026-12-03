@@ -42,6 +42,20 @@ struct TradeAd: Codable, Identifiable, Equatable {
         6: "Downgrade", 7: "RAP", 8: "Wishlist", 9: "Projecteds", 10: "Adds",
     ]
 
+    func requests(_ assetId: Int64) -> Bool { request.items.contains(assetId) }
+
+    /// Value of each side (items at their Rolimons value, plus robux).
+    static func total(_ side: Side, values: [Int64: Int]) -> Int {
+        side.items.reduce(side.robux) { $0 + (values[$1] ?? 0) }
+    }
+
+    /// How much better the ad is for whoever accepts it: what they get (the offer) against
+    /// what they give (the request), in percent. Nil when the request has no value.
+    static func percentForTaker(offer: Int, request: Int) -> Double? {
+        guard request > 0, offer > 0 else { return nil }
+        return Double(offer - request) / Double(request) * 100
+    }
+
     func involves(_ owned: Set<Int64>) -> Bool {
         offer.items.contains(where: owned.contains) || request.items.contains(where: owned.contains)
     }
@@ -133,5 +147,28 @@ enum RolimonsMarket {
             if let existing { return existing }
             throw error
         }
+    }
+}
+
+enum ShortFormat {
+    /// "now", "45s", "3m", "2h", "5d".
+    static func ago(_ date: Date, now: Date = Date()) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+        if seconds < 10 { return "now" }
+        if seconds < 60 { return "\(seconds)s" }
+        if seconds < 3600 { return "\(seconds / 60)m" }
+        if seconds < 86400 { return "\(seconds / 3600)h" }
+        return "\(seconds / 86400)d"
+    }
+
+    /// 950, 12.5K, 1.2M, 110M.
+    static func number(_ value: Int) -> String {
+        let v = Double(value)
+        func trim(_ x: Double) -> String {
+            x >= 100 ? String(Int(x.rounded())) : String(format: "%.1f", x).replacingOccurrences(of: ".0", with: "")
+        }
+        if abs(v) >= 1_000_000 { return trim(v / 1_000_000) + "M" }
+        if abs(v) >= 1_000 { return trim(v / 1_000) + "K" }
+        return String(value)
     }
 }

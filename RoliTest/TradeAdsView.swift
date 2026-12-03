@@ -5,48 +5,41 @@ struct TradeAdsView: View {
     @EnvironmentObject private var inventory: InventoryStore
     @State private var ads: RolimonsMarket.Cached<TradeAd>?
     @State private var errorMessage: String?
-    @State private var onlyMine = false
+    /// nil shows all ads; otherwise only ads requesting this owned item.
+    @State private var filterItem: Int64?
     @State private var loading = false
 
     private var owned: Set<Int64> { Set(inventory.state?.rows.map(\.assetId) ?? []) }
+    private var values: [Int64: Int] { catalog.byId.mapValues(\.value) }
 
     private var shown: [TradeAd] {
         let all = ads?.entries ?? []
-        return Array((onlyMine ? all.filter { $0.involves(owned) } : all).prefix(100))
+        guard let filterItem else { return Array(all.prefix(100)) }
+        return Array(all.filter { $0.requests(filterItem) }.prefix(100))
     }
 
     var body: some View {
         List {
             Section {
-                darkRow {
-                    Toggle(isOn: $onlyMine) {
-                        Text("Only ads with items I own").font(.subheadline).foregroundColor(Theme.text)
-                    }
-                    .tint(Theme.faint)
-                }
-                if onlyMine && inventory.state == nil {
-                    darkRow { note("Your inventory hasn't loaded yet.") }
-                }
+                darkRow { filterMenu }
                 if let errorMessage { darkRow { note("Couldn't load ads: \(errorMessage)") } }
             } footer: {
                 if let ads {
-                    HStack(spacing: 0) {
-                        Text("Updated ")
-                        Text(ads.fetchedAt, style: .relative)
-                        Text(" ago · \(shown.count) ads")
-                    }
-                    .font(.caption2)
-                    .foregroundColor(Theme.faint)
+                    Text("Updated \(ShortFormat.ago(ads.fetchedAt)) ago · \(shown.count) ads")
+                        .font(.caption2)
+                        .foregroundColor(Theme.faint)
                 }
             }
 
             if ads != nil {
                 if shown.isEmpty {
-                    Section { darkRow { note(onlyMine ? "No recent ads involve your items." : "No recent ads.") } }
+                    Section {
+                        darkRow { note(filterItem == nil ? "No recent ads." : "No recent ads are requesting this item.") }
+                    }
                 }
                 ForEach(shown) { ad in
                     Section {
-                        darkRow { AdRow(ad: ad, catalog: catalog.byId, owned: owned) }
+                        darkRow { AdCard(ad: ad, catalog: catalog.byId, values: values, owned: owned) }
                     }
                 }
             } else if loading {
@@ -56,13 +49,57 @@ struct TradeAdsView: View {
         .cardList()
         .refreshable { await load(force: true) }
         .darkNavigationBar("Trade Ads")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    Task { await load(force: true) }
+                } label: {
+                    if loading {
+                        ProgressView().tint(Theme.text)
+                    } else {
+                        Image(systemName: "arrow.clockwise").foregroundColor(Theme.text)
+                    }
+                }
+                .disabled(loading)
+            }
+        }
         .task {
             await load(force: false)
             await inventory.loadIfStale()
         }
     }
 
+    private var filterMenu: some View {
+        Menu {
+            Button("All ads") { filterItem = nil }
+            if let rows = inventory.state?.rows, !rows.isEmpty {
+                Section("Ads requesting my item") {
+                    ForEach(rows) { row in
+                        Button(row.name) { filterItem = row.assetId }
+                    }
+                }
+            }
+        } label: {
+            HStack {
+                Text("Show").font(.subheadline).foregroundColor(Theme.muted)
+                Spacer()
+                Text(filterItem.map { id in
+                    inventory.state?.rows.first { $0.assetId == id }?.name ?? "Item \(id)"
+                } ?? "All ads")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption)
+                    .foregroundColor(Theme.muted)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    /// Pull-to-refresh and the refresh button reuse ads fetched in the last 60 seconds.
     private func load(force: Bool) async {
+        guard !loading else { return }
         loading = true
         defer { loading = false }
         let maxAge = force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
@@ -76,67 +113,127 @@ struct TradeAdsView: View {
     }
 }
 
-private struct AdRow: View {
+/// One ad as a compact card: thumbnails with values, an arrow between the sides, totals and a badge.
+private struct AdCard: View {
     let ad: TradeAd
     let catalog: [Int64: CatalogItem]
+    let values: [Int64: Int]
     let owned: Set<Int64>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 0) {
-                Text(ad.username).foregroundColor(Theme.text)
-                Text(" · ")
-                Text(ad.postedAt, style: .relative)
-                Text(" ago")
-            }
-            .font(.caption)
-            .foregroundColor(Theme.muted)
+        let offerTotal = TradeAd.total(ad.offer, values: values)
+        let requestTotal = TradeAd.total(ad.request, values: values)
 
-            side("Offering", ad.offer)
-            side("Requesting", ad.request)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(ad.username)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1)
+                Spacer()
+                Text(ShortFormat.ago(ad.postedAt))
+                    .font(.caption)
+                    .foregroundColor(Theme.faint)
+            }
+
+            sideRow("Offering", ad.offer)
+
+            HStack(spacing: 8) {
+                Rectangle().fill(Theme.divider).frame(height: 1)
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Theme.muted)
+                Rectangle().fill(Theme.divider).frame(height: 1)
+            }
+
+            sideRow("Requesting", ad.request)
+
+            HStack(spacing: 10) {
+                totalLabel("Offer", offerTotal)
+                totalLabel("Request", requestTotal)
+                Spacer()
+                if let pct = TradeAd.percentForTaker(offer: offerTotal, request: requestTotal) {
+                    DifferenceBadge(percent: pct)
+                }
+            }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
-    private func side(_ title: String, _ side: TradeAd.Side) -> some View {
-        let total = side.items.reduce(0) { $0 + (catalog[$1]?.value ?? 0) } + side.robux
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(title).font(.caption).foregroundColor(Theme.muted)
-                Spacer()
-                if total > 0 {
-                    Text("Total \(total.formatted())").font(.caption).foregroundColor(Theme.muted)
-                }
-            }
-            ForEach(Array(side.items.enumerated()), id: \.offset) { _, id in
-                ItemLink(id: id, name: catalog[id]?.name ?? "Item \(id)") {
-                HStack {
-                    Text(catalog[id]?.name ?? "Item \(id)")
-                        .font(.system(size: 14))
-                        .foregroundColor(Theme.text)
-                        .lineLimit(1)
-                    if owned.contains(id) {
-                        Text("owned").font(.caption2).foregroundColor(Theme.muted)
+    private func sideRow(_ title: String, _ side: TradeAd.Side) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption2).foregroundColor(Theme.muted)
+            if !side.items.isEmpty || side.robux > 0 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(Array(side.items.enumerated()), id: \.offset) { _, id in
+                            ItemLink(id: id, name: catalog[id]?.name ?? "Item \(id)", fill: false) {
+                                tile(value: catalog[id]?.value) {
+                                    ItemThumb(id: id, size: 46, outlined: owned.contains(id))
+                                }
+                            }
+                        }
+                        if side.robux > 0 {
+                            tile(value: side.robux) {
+                                Text("R$")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(Theme.text)
+                                    .frame(width: 46, height: 46)
+                                    .background(Theme.cardRaised)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+                        }
                     }
-                    Spacer()
-                    Text(catalog[id].map { $0.value.formatted() } ?? "–")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(Theme.text)
-                }
-                }
-            }
-            if side.robux > 0 {
-                HStack {
-                    Text("Robux").font(.system(size: 14)).foregroundColor(Theme.text)
-                    Spacer()
-                    Text(side.robux.formatted()).font(.system(size: 14, weight: .medium)).foregroundColor(Theme.text)
                 }
             }
             if !side.tags.isEmpty {
-                Text(side.tags.map { TradeAd.tagNames[$0] ?? "Tag \($0)" }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundColor(Theme.muted)
+                HStack(spacing: 6) {
+                    ForEach(side.tags, id: \.self) { tag in
+                        Text(TradeAd.tagNames[tag] ?? "Tag \(tag)")
+                            .font(.caption2.weight(.medium))
+                            .foregroundColor(Theme.muted)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Theme.cardRaised)
+                            .clipShape(Capsule())
+                    }
+                }
             }
         }
+    }
+
+    private func tile<Thumb: View>(value: Int?, @ViewBuilder thumb: () -> Thumb) -> some View {
+        VStack(spacing: 3) {
+            thumb()
+            Text(value.map(ShortFormat.number) ?? "–")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(Theme.muted)
+        }
+    }
+
+    private func totalLabel(_ title: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.caption2).foregroundColor(Theme.faint)
+            Text(value > 0 ? value.formatted() : "–")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(Theme.text)
+        }
+    }
+}
+
+/// "+12%" / "-8%" for whoever takes the ad. The only non-arrow use of green and red, as requested.
+private struct DifferenceBadge: View {
+    let percent: Double
+
+    var body: some View {
+        let rounded = percent.rounded()
+        let color: Color = rounded > 0 ? Theme.up : (rounded < 0 ? Theme.down : Theme.muted)
+        Text(rounded == 0 ? "0%" : String(format: "%+.0f%%", rounded))
+            .font(.caption.weight(.semibold))
+            .foregroundColor(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.15))
+            .clipShape(Capsule())
     }
 }

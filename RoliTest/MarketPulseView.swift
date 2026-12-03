@@ -31,7 +31,8 @@ struct MarketPulseView: View {
                 ForEach(moves) { move in
                     darkRow {
                         ItemLink(id: Int64(move.id) ?? 0, name: move.name) {
-                            HStack {
+                            HStack(spacing: 12) {
+                                ItemThumb(id: Int64(move.id) ?? 0, size: 38)
                                 Text(move.name).font(.system(size: 15)).foregroundColor(Theme.text).lineLimit(2)
                                 Spacer(minLength: 8)
                                 VStack(alignment: .trailing, spacing: 2) {
@@ -69,7 +70,10 @@ struct MarketPulseView: View {
                     let name = pair.new.names[id] ?? "Item \(id)"
                     darkRow {
                         ItemLink(id: Int64(id) ?? 0, name: name) {
-                            Text(name).font(.system(size: 15)).foregroundColor(Theme.text)
+                            HStack(spacing: 12) {
+                                ItemThumb(id: Int64(id) ?? 0, size: 38)
+                                Text(name).font(.system(size: 15)).foregroundColor(Theme.text)
+                            }
                         }
                     }
                 }
@@ -89,7 +93,8 @@ struct MarketPulseView: View {
                     let name = catalog.byId[entry.assetId]?.name ?? "Item \(entry.assetId)"
                     darkRow {
                         ItemLink(id: entry.assetId, name: name) {
-                            HStack {
+                            HStack(spacing: 12) {
+                                ItemThumb(id: entry.assetId, size: 38)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(name).font(.system(size: 15)).foregroundColor(Theme.text).lineLimit(2)
                                     HStack(spacing: 0) {

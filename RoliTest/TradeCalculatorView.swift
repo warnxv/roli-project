@@ -32,6 +32,7 @@ final class TradeStore: ObservableObject {
 struct TradeCalculatorView: View {
     @EnvironmentObject private var trade: TradeStore
     @EnvironmentObject private var catalog: ItemCatalog
+    @EnvironmentObject private var thumbnails: ThumbnailStore
     @State private var pickingSide: TradeSide?
 
     var body: some View {
@@ -49,6 +50,7 @@ struct TradeCalculatorView: View {
         }
         .sheet(item: $pickingSide) { side in
             ItemPickerSheet(catalog: catalog) { trade.add($0, to: side) }
+                .environmentObject(thumbnails)
         }
     }
 

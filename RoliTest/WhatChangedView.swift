@@ -114,7 +114,8 @@ struct WhatChangedView: View {
     }
 
     private func changeLine(_ change: WhatChangedReport.ValueChange, label: String?) -> some View {
-        HStack {
+        HStack(spacing: 12) {
+            ItemThumb(id: Int64(change.id) ?? 0, size: 38)
             Text(change.name)
                 .font(.system(size: 15))
                 .foregroundColor(Theme.text)
@@ -135,7 +136,8 @@ struct WhatChangedView: View {
     }
 
     private func countLine(_ item: WhatChangedReport.CountChange, sign: String) -> some View {
-        HStack {
+        HStack(spacing: 12) {
+            ItemThumb(id: Int64(item.id) ?? 0, size: 38)
             Text(item.name)
                 .font(.system(size: 15))
                 .foregroundColor(Theme.text)

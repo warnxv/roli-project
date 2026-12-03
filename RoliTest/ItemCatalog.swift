@@ -78,6 +78,7 @@ struct CatalogItemLine: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            ItemThumb(id: item.id, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.system(size: 15))

@@ -32,6 +32,7 @@ struct RiskView: View {
     @EnvironmentObject private var risk: RiskStore
     @EnvironmentObject private var catalog: ItemCatalog
     @EnvironmentObject private var inventory: InventoryStore
+    @EnvironmentObject private var thumbnails: ThumbnailStore
     @State private var pickingSide: TradeSide?
     @State private var history: [RiskAnalyzer.ValueHistoryPoint] = []
 
@@ -51,12 +52,15 @@ struct RiskView: View {
             }
         }
         .sheet(item: $pickingSide) { side in
-            switch side {
-            case .give:
-                OwnedItemPickerSheet(inventory: inventory, catalog: catalog, risk: risk) { risk.add($0, to: .give) }
-            case .get:
-                ItemPickerSheet(catalog: catalog) { risk.add($0, to: .get) }
+            Group {
+                switch side {
+                case .give:
+                    OwnedItemPickerSheet(inventory: inventory, catalog: catalog, risk: risk) { risk.add($0, to: .give) }
+                case .get:
+                    ItemPickerSheet(catalog: catalog) { risk.add($0, to: .get) }
+                }
             }
+            .environmentObject(thumbnails)
         }
         .onAppear {
             history = SnapshotStore.all().map { .init(date: $0.takenAt, values: $0.values) }

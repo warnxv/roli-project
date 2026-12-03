@@ -25,6 +25,32 @@ enum ItemHistory {
         return byDate.map { Point(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
     }
 
+    enum Range: String, CaseIterable, Identifiable {
+        case day = "Day", week = "Week", month = "Month", all = "All Time"
+        var id: String { rawValue }
+
+        var seconds: TimeInterval? {
+            switch self {
+            case .day: return 86_400
+            case .week: return 7 * 86_400
+            case .month: return 30 * 86_400
+            case .all: return nil
+            }
+        }
+    }
+
+    /// Points inside the range. When earlier points exist, the value in force at the start of the
+    /// range is added as a point at the range start, so the line spans the whole window.
+    static func window(_ points: [Point], range: Range, now: Date = Date()) -> [Point] {
+        guard let seconds = range.seconds else { return points }
+        let start = now.addingTimeInterval(-seconds)
+        var result = points.filter { $0.date >= start }
+        if let before = points.last(where: { $0.date < start }), result.first?.date != start {
+            result.insert(Point(date: start, value: before.value), at: 0)
+        }
+        return result
+    }
+
     static func demandLabel(_ demand: Int) -> String {
         ["Terrible", "Low", "Normal", "High", "Amazing"][safe: demand] ?? "None"
     }

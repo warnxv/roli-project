@@ -20,6 +20,8 @@ struct ItemLink<Label: View>: View {
     @EnvironmentObject private var router: Router
     let id: Int64
     let name: String
+    /// Stretch to the full row width (list rows) or hug the content (tiles).
+    var fill = true
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -27,7 +29,7 @@ struct ItemLink<Label: View>: View {
             router.open(id, name: name)
         } label: {
             label()
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: fill ? .infinity : nil, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

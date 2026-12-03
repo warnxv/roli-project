@@ -125,10 +125,7 @@ private struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RemoteImage(url: item.thumbnailURL)
-                .frame(width: 44, height: 44)
-                .background(Theme.cardRaised)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            ItemThumb(id: item.assetId, size: 44, fallbackURL: item.thumbnailURL)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -173,21 +170,6 @@ struct TrendArrow: View {
             Text("▼").font(.system(size: size)).foregroundColor(Theme.down)
         case .none:
             EmptyView()
-        }
-    }
-}
-
-/// AsyncImage with a quiet placeholder.
-struct RemoteImage: View {
-    let url: String?
-
-    var body: some View {
-        AsyncImage(url: url.flatMap(URL.init(string:))) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFit()
-            } else {
-                Color.clear
-            }
         }
     }
 }

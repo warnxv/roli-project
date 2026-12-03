@@ -1,13 +1,10 @@
-import Charts
 import SwiftUI
 
 struct ItemDetailView: View {
     let route: ItemRoute
     @EnvironmentObject private var catalog: ItemCatalog
     @EnvironmentObject private var inventory: InventoryStore
-    @State private var thumbnail: String?
     @State private var history: [ItemHistory.Point] = []
-    @State private var selected: ItemHistory.Point?
 
     private var item: CatalogItem? { catalog.byId[route.id] }
     /// Fallback numbers for an owned item Rolimons doesn't list.
@@ -32,10 +29,7 @@ struct ItemDetailView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            RemoteImage(url: thumbnail ?? ownedRow?.thumbnailURL)
-                .frame(width: 84, height: 84)
-                .background(Theme.cardRaised)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            ItemThumb(id: route.id, size: 84, fallbackURL: ownedRow?.thumbnailURL)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item?.name ?? route.name)
                     .font(.system(size: 20, weight: .semibold))
@@ -98,90 +92,29 @@ struct ItemDetailView: View {
     }
 
     private var chartCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Value history").font(.caption).foregroundColor(Theme.muted)
-                Spacer()
-                if let point = selected ?? history.last {
-                    Text("\(point.value.formatted()) · \(point.date.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption)
+        NavigationLink {
+            ValueHistoryView(name: item?.name ?? route.name, points: history)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 18))
+                    .foregroundColor(Theme.text)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Value History")
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundColor(Theme.text)
+                    Text(history.count >= 2 ? "\(history.count) recorded values" : "Not enough history yet")
+                        .font(.caption)
+                        .foregroundColor(Theme.muted)
                 }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(Theme.faint)
             }
-
-            if history.count >= 2 {
-                chart.frame(height: 200)
-                recentTable
-            } else {
-                note("Not enough history yet. Points are added from your snapshots as values are recorded.")
-            }
+            .card()
         }
-        .card()
-    }
-
-    private var chart: some View {
-        Chart {
-            ForEach(history) { point in
-                LineMark(x: .value("Date", point.date), y: .value("Value", point.value))
-                    .interpolationMethod(.stepEnd)
-                    .foregroundStyle(Theme.text)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            }
-            if let selected {
-                RuleMark(x: .value("Date", selected.date))
-                    .foregroundStyle(Theme.faint)
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("Date", selected.date), y: .value("Value", selected.value))
-                    .foregroundStyle(Theme.text)
-                    .symbolSize(80)
-            }
-        }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(Theme.divider)
-                AxisValueLabel().foregroundStyle(Theme.muted)
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(Theme.divider)
-                AxisValueLabel().foregroundStyle(Theme.muted)
-            }
-        }
-        .chartOverlay { proxy in
-            GeometryReader { geo in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { drag in
-                                let x = drag.location.x - geo[proxy.plotAreaFrame].origin.x
-                                guard let date: Date = proxy.value(atX: x) else { return }
-                                selected = history.min {
-                                    abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-                                }
-                            }
-                            .onEnded { _ in selected = nil }
-                    )
-            }
-        }
-    }
-
-    /// The latest recorded values as a small table.
-    private var recentTable: some View {
-        VStack(spacing: 6) {
-            ForEach(Array(history.suffix(6).reversed())) { point in
-                HStack {
-                    Text(point.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption).foregroundColor(Theme.muted)
-                    Spacer()
-                    Text(point.value.formatted()).font(.caption).foregroundColor(Theme.text)
-                }
-            }
-        }
-        .padding(.top, 4)
+        .buttonStyle(.plain)
     }
 
     // MARK: Helpers
@@ -209,6 +142,5 @@ struct ItemDetailView: View {
         let sources = SnapshotStore.all().map { ItemHistory.Source(date: $0.takenAt, values: $0.values) }
             + MarketSnapshots.all().map { ItemHistory.Source(date: $0.takenAt, values: $0.values) }
         history = ItemHistory.series(for: route.id, sources: sources, current: item?.value ?? ownedRow?.value)
-        thumbnail = await ThumbnailCache.url(for: route.id)
     }
 }

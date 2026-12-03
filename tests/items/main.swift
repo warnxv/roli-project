@@ -21,10 +21,44 @@ check(series.map(\.date) == [t0, t0.addingTimeInterval(200), now], "one point pe
 check(ItemHistory.series(for: 9, sources: sources, current: nil).isEmpty, "unknown item has no history")
 check(ItemHistory.series(for: 9, sources: sources, current: 50, now: now).count == 1, "only current value gives a single point")
 
+// Range windows
+let day: TimeInterval = 86_400
+let pts = [ItemHistory.Point(date: now.addingTimeInterval(-40 * day), value: 10),
+           ItemHistory.Point(date: now.addingTimeInterval(-10 * day), value: 20),
+           ItemHistory.Point(date: now.addingTimeInterval(-2 * day), value: 30),
+           ItemHistory.Point(date: now.addingTimeInterval(-3600), value: 40)]
+check(ItemHistory.window(pts, range: .all, now: now).map(\.value) == [10, 20, 30, 40], "all time keeps every point")
+let month = ItemHistory.window(pts, range: .month, now: now)
+check(month.map(\.value) == [10, 20, 30, 40] && month.first?.date == now.addingTimeInterval(-30 * day),
+      "month starts with the value in force 30 days ago")
+check(ItemHistory.window(pts, range: .week, now: now).map(\.value) == [20, 30, 40], "week window")
+check(ItemHistory.window(pts, range: .day, now: now).map(\.value) == [30, 40], "day window")
+check(ItemHistory.window([pts[3]], range: .day, now: now).map(\.value) == [40], "no earlier point, nothing added")
+
 check(ItemHistory.demandLabel(0) == "Terrible" && ItemHistory.demandLabel(4) == "Amazing", "demand labels")
 check(ItemHistory.demandLabel(-1) == "None" && ItemHistory.demandLabel(9) == "None", "unknown demand")
 check(ItemHistory.trendLabel(0) == "Lowering" && ItemHistory.trendLabel(3) == "Raising", "trend labels")
 check(ItemHistory.trendLabel(-1) == "None", "unknown trend")
+
+// Short formats
+check(ShortFormat.ago(now.addingTimeInterval(-5), now: now) == "now", "ago now")
+check(ShortFormat.ago(now.addingTimeInterval(-45), now: now) == "45s", "ago seconds")
+check(ShortFormat.ago(now.addingTimeInterval(-180), now: now) == "3m", "ago minutes")
+check(ShortFormat.ago(now.addingTimeInterval(-7200), now: now) == "2h", "ago hours")
+check(ShortFormat.ago(now.addingTimeInterval(-5 * day), now: now) == "5d", "ago days")
+check(ShortFormat.number(950) == "950" && ShortFormat.number(12_500) == "12.5K" && ShortFormat.number(1_000) == "1K",
+      "number thousands (\(ShortFormat.number(12_500)), \(ShortFormat.number(1_000)))")
+check(ShortFormat.number(1_200_000) == "1.2M" && ShortFormat.number(110_000_000) == "110M" && ShortFormat.number(250_000) == "250K",
+      "number millions (\(ShortFormat.number(110_000_000)), \(ShortFormat.number(250_000)))")
+
+// Trade ad totals and badge
+let ad = TradeAd(id: 1, postedAt: now, userId: 1, username: "u",
+                 offer: .init(items: [1, 2], robux: 100, tags: []), request: .init(items: [3], robux: 0, tags: [5]))
+let vals: [Int64: Int] = [1: 1000, 2: 500, 3: 1400]
+check(TradeAd.total(ad.offer, values: vals) == 1600 && TradeAd.total(ad.request, values: vals) == 1400, "side totals include robux")
+check(ad.requests(3) && !ad.requests(1), "request filter looks only at the request side")
+check(abs((TradeAd.percentForTaker(offer: 1600, request: 1400) ?? 0) - 14.2857) < 0.01, "badge percent for the taker")
+check(TradeAd.percentForTaker(offer: 1600, request: 0) == nil, "no badge for tag-only requests")
 
 print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)
