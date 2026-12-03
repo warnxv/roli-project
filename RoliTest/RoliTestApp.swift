@@ -7,7 +7,7 @@ struct RoliTestApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
         }
     }
 }
