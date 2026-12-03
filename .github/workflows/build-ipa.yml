@@ -25,9 +25,12 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Feature API check (temporary)
-        continue-on-error: true
-        run: python3 scripts/feature_check.py
+      - name: Logic tests
+        run: |
+          swiftc -target "$(uname -m)-apple-macos13" -o /tmp/trade_tests \
+            RoliTest/Networking.swift RoliTest/Disk.swift RoliTest/RolimonsAPI.swift \
+            RoliTest/CatalogItem.swift RoliTest/TradeVerdict.swift tests/trade/main.swift
+          /tmp/trade_tests
 
       - name: Install XcodeGen
         run: brew install xcodegen

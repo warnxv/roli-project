@@ -6,12 +6,16 @@ struct RoliTestApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var inventory = InventoryStore()
     @StateObject private var playerSearch = PlayerSearchStore()
+    @StateObject private var catalog = ItemCatalog()
+    @StateObject private var trade = TradeStore()
 
     var body: some Scene {
         WindowGroup {
             HomeView()
                 .environmentObject(inventory)
                 .environmentObject(playerSearch)
+                .environmentObject(catalog)
+                .environmentObject(trade)
         }
     }
 }

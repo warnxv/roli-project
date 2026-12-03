@@ -51,6 +51,7 @@ struct HomeView: View {
                 switch section {
                 case .inventory: InventoryView()
                 case .searchPlayers: SearchPlayersView()
+                case .tradeCalculator: TradeCalculatorView()
                 default: PlaceholderView(section: section)
                 }
             }
