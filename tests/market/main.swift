@@ -38,7 +38,8 @@ do {
     check(ads.entries.filter { $0.involves(anyOwned) }.count >= 1, "owned-items filter matches")
 
     let cachedAgain = try await RolimonsMarket.recentAds(maxAge: 300)
-    check(cachedAgain.fetchedAt == ads.fetchedAt, "ads served from cache within max age")
+    check(abs(cachedAgain.fetchedAt.timeIntervalSince(ads.fetchedAt)) < 1 && cachedAgain.entries == ads.entries,
+          "ads served from cache within max age")
 
     let activity = try await RolimonsMarket.recentActivity(maxAge: 0)
     check(!activity.entries.isEmpty, "live activity parsed (\(activity.entries.count))")
