@@ -1,7 +1,8 @@
 """Temporary diagnostic: confirm which owned collectibles Roblox still reports as limited."""
 import json, urllib.request, urllib.error
 
-ASSETS = [527365852, 1191125008, 2528066922]  # Dominus Praefectus, Red Goof (classic), Catrin mask
+ASSETS = [2528066922]  # Catrin mask (retry after 429)
+import time
 
 def get(url):
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "RoliTest-CI"})
@@ -12,8 +13,11 @@ def get(url):
         return e.code, e.read()[:300].decode(errors="replace")
 
 for a in ASSETS:
+  for attempt in range(4):
+    if attempt: time.sleep(20)
     s, d = get(f"https://economy.roblox.com/v2/assets/{a}/details")
     if isinstance(d, dict):
-        d = {k: d.get(k) for k in ["AssetId", "Name", "AssetTypeId", "IsLimited", "IsLimitedUnique",
+      d = {k: d.get(k) for k in ["AssetId", "Name", "AssetTypeId", "IsLimited", "IsLimitedUnique",
                                    "CollectibleItemId", "CollectiblesItemDetails"]}
-    print("limited check:", s, json.dumps(d)[:600])
+    print("limited check: attempt", attempt, s, json.dumps(d)[:600])
+    if s == 200: break
