@@ -8,6 +8,7 @@ struct RoliTestApp: App {
     @StateObject private var playerSearch = PlayerSearchStore()
     @StateObject private var catalog = ItemCatalog()
     @StateObject private var trade = TradeStore()
+    @StateObject private var risk = RiskStore()
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +17,7 @@ struct RoliTestApp: App {
                 .environmentObject(playerSearch)
                 .environmentObject(catalog)
                 .environmentObject(trade)
+                .environmentObject(risk)
         }
     }
 }

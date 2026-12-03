@@ -31,6 +31,10 @@ jobs:
             RoliTest/Networking.swift RoliTest/Disk.swift RoliTest/RolimonsAPI.swift \
             RoliTest/CatalogItem.swift RoliTest/TradeVerdict.swift tests/trade/main.swift
           /tmp/trade_tests
+          swiftc -target "$(uname -m)-apple-macos13" -o /tmp/risk_tests \
+            RoliTest/Networking.swift RoliTest/Disk.swift RoliTest/RolimonsAPI.swift \
+            RoliTest/CatalogItem.swift RoliTest/RiskAnalyzer.swift tests/risk/main.swift
+          /tmp/risk_tests
 
       - name: Install XcodeGen
         run: brew install xcodegen
