@@ -50,6 +50,7 @@ struct HomeView: View {
             .navigationDestination(for: AppSection.self) { section in
                 switch section {
                 case .inventory: InventoryView()
+                case .searchPlayers: SearchPlayersView()
                 default: PlaceholderView(section: section)
                 }
             }

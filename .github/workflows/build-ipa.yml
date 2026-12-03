@@ -25,6 +25,10 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Feature API check (temporary)
+        continue-on-error: true
+        run: python3 scripts/feature_check.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

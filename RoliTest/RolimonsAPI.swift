@@ -4,9 +4,17 @@ import Foundation
 enum RolimonsAPI {
     struct Item: Codable {
         let name: String
+        let acronym: String
         let rap: Int
         /// Rolimons value, or nil when the item has no value (Rolimons sends -1).
         let value: Int?
+        /// -1 none, 0 terrible, 1 low, 2 normal, 3 high, 4 amazing
+        let demand: Int
+        /// -1 none, 0 lowering, 1 unstable, 2 stable, 3 raising, 4 fluctuating
+        let trend: Int
+        let projected: Bool
+        let hyped: Bool
+        let rare: Bool
     }
 
     struct Cache: Codable {
@@ -52,6 +60,11 @@ enum RolimonsAPI {
         }
     }
 
+    /// The cached list if there is one (any age), otherwise a single fetch.
+    static func cachedOrFetch() async throws -> Cache {
+        try await items(maxAge: .greatestFiniteMagnitude)
+    }
+
     private static func fetch() async throws -> Cache {
         let url = URL(string: "https://api.rolimons.com/items/v2/itemdetails")!
         let response = try await HTTP.get(url, as: Response.self)
@@ -59,11 +72,18 @@ enum RolimonsAPI {
         // Item array layout: [name, acronym, rap, value, default_value, demand, trend, projected, hyped, rare]
         var items: [String: Item] = [:]
         for (id, fields) in response.items where fields.count >= 4 {
-            let value = fields[3].int ?? -1
+            func int(_ i: Int) -> Int { i < fields.count ? (fields[i].int ?? -1) : -1 }
+            let value = int(3)
             items[id] = Item(
-                name: fields[0].string ?? "",
-                rap: fields[2].int ?? 0,
-                value: value > 0 ? value : nil
+                name: (fields[0].string ?? "").trimmingCharacters(in: .whitespaces),
+                acronym: fields.count > 1 ? (fields[1].string ?? "") : "",
+                rap: max(int(2), 0),
+                value: value > 0 ? value : nil,
+                demand: int(5),
+                trend: int(6),
+                projected: int(7) == 1,
+                hyped: int(8) == 1,
+                rare: int(9) == 1
             )
         }
         return Cache(fetchedAt: Date(), items: items)

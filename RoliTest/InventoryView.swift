@@ -7,74 +7,65 @@ struct InventoryView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
 
-            if store.state == nil {
-                initialPlaceholder
+            if let state = store.state {
+                InventoryContentView(state: state, errorMessage: store.errorMessage) {
+                    await store.refresh(force: true)
+                }
+            } else if store.isLoading {
+                ProgressView().tint(Theme.muted)
             } else {
-                content
+                VStack(spacing: 12) {
+                    Text(store.errorMessage ?? "No data yet.")
+                        .foregroundColor(Theme.muted)
+                        .multilineTextAlignment(.center)
+                    Button("Try again") { Task { await store.refresh(force: true) } }
+                        .foregroundColor(Theme.text)
+                }
+                .padding(24)
             }
         }
-        .navigationTitle("My Inventory")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(Theme.background, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .darkNavigationBar("My Inventory")
         .task { await store.loadIfStale() }
     }
+}
 
-    // MARK: - States
+/// Header, totals and item list for any player's inventory. Used by My Inventory and Search Players.
+struct InventoryContentView: View {
+    let state: InventoryState
+    let errorMessage: String?
+    let refresh: () async -> Void
 
-    @ViewBuilder
-    private var initialPlaceholder: some View {
-        if store.isLoading {
-            ProgressView().tint(Theme.muted)
-        } else {
-            VStack(spacing: 12) {
-                Text(store.errorMessage ?? "No data yet.")
-                    .foregroundColor(Theme.muted)
-                    .multilineTextAlignment(.center)
-                Button("Try again") { Task { await store.refresh(force: true) } }
-                    .foregroundColor(Theme.text)
-            }
-            .padding(24)
-        }
-    }
-
-    private var content: some View {
+    var body: some View {
         List {
-            if let state = store.state {
-                header(state)
-                totals(state)
+            header
+            totals
 
-                if let error = store.errorMessage {
-                    row { Text("Couldn't refresh: \(error)").font(.footnote).foregroundColor(.red.opacity(0.8)) }
+            if let errorMessage {
+                darkRow { Text("Couldn't refresh: \(errorMessage)").font(.footnote).foregroundColor(.red.opacity(0.8)) }
+            }
+
+            if state.rows.isEmpty {
+                darkRow {
+                    Text(state.inventoryHidden
+                         ? "Couldn't read this inventory. It may be private (inventory visibility not set to Everyone)."
+                         : "No limiteds found. If this player owns limiteds, their inventory may be private.")
+                        .font(.subheadline)
+                        .foregroundColor(Theme.muted)
+                        .padding(.vertical, 12)
                 }
-
-                if state.rows.isEmpty {
-                    row {
-                        Text(state.inventoryHidden
-                             ? "Couldn't read your inventory. It may be private. Set inventory visibility to Everyone in Roblox privacy settings."
-                             : "No limiteds found. If you do own limiteds, your inventory may be private.")
-                            .font(.subheadline)
-                            .foregroundColor(Theme.muted)
-                            .padding(.vertical, 12)
-                    }
-                } else {
-                    ForEach(state.rows) { item in
-                        row { ItemRow(item: item) }
-                    }
+            } else {
+                ForEach(state.rows) { item in
+                    darkRow { ItemRow(item: item) }
                 }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .refreshable { await store.refresh(force: true) }
+        .refreshable { await refresh() }
     }
 
-    // MARK: - Sections
-
-    private func header(_ state: InventoryState) -> some View {
-        row {
+    private var header: some View {
+        darkRow {
             HStack(spacing: 14) {
                 RemoteImage(url: state.headshotURL)
                     .frame(width: 56, height: 56)
@@ -93,8 +84,8 @@ struct InventoryView: View {
         }
     }
 
-    private func totals(_ state: InventoryState) -> some View {
-        row {
+    private var totals: some View {
+        darkRow {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Total Value")
                     .font(.caption)
@@ -121,12 +112,6 @@ struct InventoryView: View {
             }
             .padding(.vertical, 8)
         }
-    }
-
-    private func row<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
-            .listRowBackground(Theme.background)
-            .listRowSeparatorTint(Theme.divider)
     }
 }
 

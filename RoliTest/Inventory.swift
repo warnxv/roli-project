@@ -68,7 +68,7 @@ enum SnapshotStore {
 }
 
 enum InventoryService {
-    static func load(userId: Int64, rolimonsMaxAge: TimeInterval) async throws -> InventoryState {
+    static func load(userId: Int64, rolimonsMaxAge: TimeInterval, trackSnapshots: Bool) async throws -> InventoryState {
         async let userTask = RobloxAPI.user(userId)
         async let headshotTask = RobloxAPI.headshotURL(userId)
         async let collectiblesTask = RobloxAPI.collectibles(userId)
@@ -90,7 +90,7 @@ enum InventoryService {
         let stale = await LimitedStatus.nonLimitedAssets(among: Array(Set(owned.map(\.assetId))))
         let grouped = Dictionary(grouping: owned.filter { !stale.contains($0.assetId) }, by: \.assetId)
         let thumbnails = await RobloxAPI.assetThumbnails(Array(grouped.keys))
-        let previous = SnapshotStore.latest()
+        let previous = trackSnapshots ? SnapshotStore.latest() : nil
 
         var rows: [InventoryRow] = []
         for (assetId, copies) in grouped {
@@ -116,7 +116,7 @@ enum InventoryService {
         let totalRAP = rows.reduce(0) { $0 + $1.rap * $1.count }
 
         // Only snapshot real data: an empty (or hidden) inventory would wipe out the comparison baseline.
-        if !rows.isEmpty {
+        if trackSnapshots && !rows.isEmpty {
             SnapshotStore.append(InventorySnapshot(
                 takenAt: Date(),
                 totalValue: totalValue,
@@ -167,7 +167,8 @@ final class InventoryStore: ObservableObject {
         do {
             let fresh = try await InventoryService.load(
                 userId: Config.robloxUserId,
-                rolimonsMaxAge: force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
+                rolimonsMaxAge: force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge,
+                trackSnapshots: true
             )
             state = fresh
             errorMessage = nil

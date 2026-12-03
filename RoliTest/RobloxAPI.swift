@@ -34,6 +34,27 @@ enum RobloxAPI {
         let data: [Entry]
     }
 
+    private struct UsernameLookup: Encodable {
+        let usernames: [String]
+        let excludeBannedUsers: Bool
+    }
+
+    private struct UsernameResponse: Decodable {
+        struct Entry: Decodable {
+            let id: Int64
+            let name: String
+        }
+        let data: [Entry]
+    }
+
+    /// User ID for an exact username, or nil if no such player exists.
+    static func userId(forUsername username: String) async throws -> Int64? {
+        let url = URL(string: "https://users.roblox.com/v1/usernames/users")!
+        let response = try await HTTP.post(url, body: UsernameLookup(usernames: [username], excludeBannedUsers: false),
+                                           as: UsernameResponse.self)
+        return response.data.first?.id
+    }
+
     static func user(_ userId: Int64) async throws -> User {
         try await HTTP.get(URL(string: "https://users.roblox.com/v1/users/\(userId)")!, as: User.self)
     }
