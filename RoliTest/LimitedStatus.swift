@@ -33,7 +33,8 @@ enum LimitedStatus {
             if rateLimited { continue }   // try again on a later load
 
             let url = URL(string: "https://economy.roblox.com/v2/assets/\(id)/details")!
-            guard let (data, status) = try? await HTTP.data(from: url) else { continue }
+            guard let response = try? await HTTP.data(from: url) else { continue }
+            let (data, status) = response
             if status == 429 { rateLimited = true; continue }
             guard status == 200, let details = try? JSONDecoder().decode(Details.self, from: data) else { continue }
 
