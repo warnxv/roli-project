@@ -180,7 +180,7 @@ struct OwnedItemPickerSheet: View {
                             }
                         }
                     } else if inventory.isLoading {
-                        darkRow { ProgressView().tint(Theme.muted) }
+                        PlaceholderRows()
                     } else {
                         darkRow {
                             Text(inventory.errorMessage ?? "Your inventory hasn't loaded yet.")

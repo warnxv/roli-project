@@ -43,7 +43,7 @@ struct TradeAdsView: View {
                     }
                 }
             } else if loading {
-                Section { darkRow { ProgressView().tint(Theme.muted) } }
+                Section { PlaceholderRows() }
             }
         }
         .cardList()
@@ -100,12 +100,14 @@ struct TradeAdsView: View {
     /// Pull-to-refresh and the refresh button reuse ads fetched in the last 60 seconds.
     private func load(force: Bool) async {
         guard !loading else { return }
+        if force { Haptics.tap() }
         loading = true
         defer { loading = false }
         let maxAge = force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
         await catalog.reload()
         do {
-            ads = try await RolimonsMarket.recentAds(maxAge: maxAge)
+            let fresh = try await RolimonsMarket.recentAds(maxAge: maxAge)
+            withAnimation(Motion.standard) { ads = fresh }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription

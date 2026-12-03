@@ -21,7 +21,7 @@ struct ItemSearchView: View {
                 }
             }
             if catalog.items.isEmpty && catalog.isLoading {
-                Section { darkRow { ProgressView().tint(Theme.muted) } }
+                Section { PlaceholderRows() }
             } else if let error = catalog.errorMessage, catalog.items.isEmpty {
                 Section { darkRow { note(error) } }
             }

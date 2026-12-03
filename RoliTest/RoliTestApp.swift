@@ -10,10 +10,23 @@ struct RoliTestApp: App {
     @StateObject private var risk = RiskStore()
     @StateObject private var thumbnails = ThumbnailStore()
     @Environment(\.scenePhase) private var scenePhase
+    /// True only for a fresh launch; returning from the background never shows it again.
+    @State private var showLaunch = true
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            ZStack {
+                HomeView()
+                if showLaunch {
+                    VaultLaunchView(load: {
+                        async let inv: Void = inventory.loadIfStale()
+                        async let cat: Void = catalog.reload(maxAge: Config.cacheMaxAge)
+                        _ = await (inv, cat)
+                    }, onFinished: { showLaunch = false })
+                    .zIndex(1)
+                }
+            }
+            .background(Theme.background.ignoresSafeArea())
                 .environmentObject(inventory)
                 .environmentObject(catalog)
                 .environmentObject(trade)

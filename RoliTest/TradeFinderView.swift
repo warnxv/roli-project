@@ -245,7 +245,7 @@ struct FinderAdsView: View {
     var body: some View {
         List {
             Section {
-                if loading && !loaded { darkRow { ProgressView().tint(Theme.muted) } }
+                if loading && !loaded { PlaceholderRows() }
                 if loaded && ads.isEmpty { darkRow { note("No ads match this trade right now.") } }
                 if failures > 0 { darkRow { note("\(failures) source\(failures == 1 ? "" : "s") skipped.") } }
             }
@@ -273,7 +273,8 @@ struct FinderAdsView: View {
         defer { loading = false; loaded = true }
         let ids = Array(Set(route.give)).sorted()
         let result = await RolimonsMarket.adsForItems(ids, maxAge: force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge)
-        ads = TradeFinder.matchingAds(result.ads, give: Set(route.give), get: Set(route.get))
+        let found = TradeFinder.matchingAds(result.ads, give: Set(route.give), get: Set(route.get))
+        withAnimation(Motion.standard) { ads = found }
         failures = result.failures
     }
 }

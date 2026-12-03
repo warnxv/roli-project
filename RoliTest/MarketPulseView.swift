@@ -114,7 +114,7 @@ struct MarketPulseView: View {
                     }
                 }
             } else if loading {
-                darkRow { ProgressView().tint(Theme.muted) }
+                PlaceholderRows()
             }
             if let activityError { darkRow { note("Couldn't load activity: \(activityError)") } }
         } header: {
@@ -124,13 +124,15 @@ struct MarketPulseView: View {
 
     /// Uses cached data unless it is older than the cache window (or a minute, when pulled to refresh).
     private func load(force: Bool) async {
+        if force { Haptics.tap() }
         loading = true
         defer { loading = false }
         let maxAge = force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
         await catalog.reload(maxAge: maxAge)   // also records a market snapshot when values changed
         snapshots = MarketSnapshots.all()
         do {
-            activity = try await RolimonsMarket.recentActivity(maxAge: maxAge)
+            let fresh = try await RolimonsMarket.recentActivity(maxAge: maxAge)
+            withAnimation(Motion.standard) { activity = fresh }
             activityError = nil
         } catch {
             activityError = error.localizedDescription

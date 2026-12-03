@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 enum Trend: String, Codable {
     case up, down, none
@@ -170,7 +171,7 @@ final class InventoryStore: ObservableObject {
                 userId: Config.robloxUserId,
                 rolimonsMaxAge: force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
             )
-            state = fresh
+            withAnimation(Motion.standard) { state = fresh }
             errorMessage = nil
             Disk.save(fresh, to: Self.cacheFile)
         } catch {

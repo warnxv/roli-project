@@ -9,10 +9,11 @@ struct InventoryView: View {
 
             if let state = store.state {
                 InventoryContentView(state: state, errorMessage: store.errorMessage) {
+                    Haptics.tap()
                     await store.refresh(force: true)
                 }
             } else if store.isLoading {
-                ProgressView().tint(Theme.muted)
+                List { Section { PlaceholderRows(count: 6) } }.cardList()
             } else {
                 VStack(spacing: 12) {
                     Text(store.errorMessage ?? "No data yet.")
@@ -99,13 +100,17 @@ struct InventoryContentView: View {
                     Text(state.totalValue.formatted())
                         .font(.system(size: 28, weight: .semibold))
                         .foregroundColor(Theme.text)
+                        .valueFade(state.totalValue)
                     TrendArrow(trend: state.totalValueTrend)
+                        .valueFade(state.totalValueTrend)
                 }
                 HStack(spacing: 4) {
                     Text("Total RAP \(state.totalRAP.formatted())")
                         .font(.subheadline)
                         .foregroundColor(Theme.muted)
+                        .valueFade(state.totalRAP)
                     TrendArrow(trend: state.totalRAPTrend, size: 10)
+                        .valueFade(state.totalRAPTrend)
                 }
                 HStack(spacing: 0) {
                     Text("Updated ")
@@ -144,13 +149,16 @@ private struct ItemRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 4) {
                     TrendArrow(trend: item.valueTrend)
+                        .valueFade(item.valueTrend)
                     Text(item.value.formatted())
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(Theme.text)
+                        .valueFade(item.value)
                 }
                 Text("RAP \(item.rap.formatted())")
                     .font(.caption)
                     .foregroundColor(Theme.muted)
+                    .valueFade(item.rap)
             }
         }
         .padding(.vertical, 2)

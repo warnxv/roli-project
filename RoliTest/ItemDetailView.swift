@@ -69,6 +69,7 @@ struct ItemDetailView: View {
                         Text(value.map { $0.formatted() } ?? "–")
                             .font(.system(size: 28, weight: .semibold))
                             .foregroundColor(Theme.text)
+                            .valueFade(value)
                         if isCurrent, let ownedRow { TrendArrow(trend: ownedRow.valueTrend) }
                     }
                 }
@@ -78,6 +79,7 @@ struct ItemDetailView: View {
                     Text(rap.map { $0.formatted() } ?? "–")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundColor(Theme.muted)
+                        .valueFade(rap)
                 }
             }
 

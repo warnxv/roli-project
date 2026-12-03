@@ -41,7 +41,7 @@ struct ItemPickerSheet: View {
                 Theme.background.ignoresSafeArea()
                 List {
                     if catalog.items.isEmpty && catalog.isLoading {
-                        darkRow { ProgressView().tint(Theme.muted) }
+                        PlaceholderRows()
                     }
                     if let error = catalog.errorMessage, catalog.items.isEmpty {
                         darkRow { Text(error).font(.footnote).foregroundColor(Theme.muted) }

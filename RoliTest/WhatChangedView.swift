@@ -42,7 +42,10 @@ struct WhatChangedView: View {
             content
         }
         .cardList()
-        .refreshable { await inventory.refresh(force: true) }
+        .refreshable {
+            Haptics.tap()
+            await inventory.refresh(force: true)
+        }
         .darkNavigationBar("What Changed")
         .onAppear {
             // Load once per visit: returning from an item page must not reset the comparison.
@@ -64,7 +67,7 @@ struct WhatChangedView: View {
             }
         } else if inventory.state == nil {
             if inventory.isLoading {
-                Section { darkRow { ProgressView().tint(Theme.muted) } }
+                Section { PlaceholderRows() }
             } else if let error = inventory.errorMessage {
                 Section { darkRow { note(error) } }
             }

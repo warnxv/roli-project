@@ -27,6 +27,7 @@ struct HomeView: View {
                                 HomeTile(section: section)
                             }
                             .buttonStyle(TileButtonStyle())
+                            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
                         }
                     }
 
@@ -91,5 +92,7 @@ private struct TileButtonStyle: ButtonStyle {
         configuration.label
             .background(configuration.isPressed ? Theme.cardRaised : Theme.card)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(Motion.standard, value: configuration.isPressed)
     }
 }

@@ -30,7 +30,7 @@ struct AdMatchesView: View {
             }
             Section {
                 if loading && !loaded {
-                    darkRow { ProgressView().tint(Theme.muted) }
+                    PlaceholderRows()
                 } else if loaded && matches.isEmpty {
                     darkRow { note(owned.isEmpty ? "Your inventory hasn't loaded yet." : "No ads are requesting your items right now.") }
                 }
@@ -88,6 +88,7 @@ struct AdMatchesView: View {
 
     private func load(force: Bool) async {
         guard !loading else { return }
+        if force { Haptics.tap() }
         loading = true
         defer { loading = false; loaded = true }
         await catalog.reload()
@@ -95,7 +96,8 @@ struct AdMatchesView: View {
         let maxAge = force ? Config.rolimonsMinRefetchInterval : Config.cacheMaxAge
         let ids = Array(owned).sorted()
         let result = await RolimonsMarket.adsForItems(ids, maxAge: maxAge)
-        matches = AdMatch.find(in: result.ads, owned: owned, values: catalog.byId.mapValues(\.value))
+        let found = AdMatch.find(in: result.ads, owned: owned, values: catalog.byId.mapValues(\.value))
+        withAnimation(Motion.standard) { matches = found }
         failures = result.failures
         fetchedAt = result.fetchedAt
     }
