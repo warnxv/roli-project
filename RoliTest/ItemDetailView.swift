@@ -122,7 +122,9 @@ struct ItemDetailView: View {
 
     private var chartCard: some View {
         NavigationLink {
-            ValueHistoryView(name: item?.name ?? route.name, points: history)
+            ValueHistoryView(id: route.id, name: item?.name ?? route.name, hasValue: item?.hasValue ?? false,
+                             currentValue: item?.value ?? ownedRow?.value, currentRAP: item?.rap ?? ownedRow?.rap,
+                             initial: ItemHistories(values: history, raps: rapHistory))
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "chart.xyaxis.line")
@@ -168,13 +170,11 @@ struct ItemDetailView: View {
 
     private func load() async {
         await catalog.reload()
-        let sources = SnapshotStore.all().map { ItemHistory.Source(date: $0.takenAt, values: $0.values) }
-            + MarketSnapshots.all().map { ItemHistory.Source(date: $0.takenAt, values: $0.values) }
-        history = ItemHistory.series(for: route.id, sources: sources, current: item?.value ?? ownedRow?.value)
-        rapHistory = ItemHistory.series(
-            for: route.id,
-            sources: SnapshotStore.all().map { ItemHistory.Source(date: $0.takenAt, values: $0.raps) },
-            current: item?.rap ?? ownedRow?.rap
-        )
+        // Uses Rolimons history only if it's already cached; it is fetched when Value History is opened.
+        let built = ItemHistoryBuilder.build(
+            id: route.id, rolimons: RolimonsItemHistory.cached(route.id), hasValue: item?.hasValue ?? false,
+            currentValue: item?.value ?? ownedRow?.value, currentRAP: item?.rap ?? ownedRow?.rap)
+        history = built.values
+        rapHistory = built.raps
     }
 }

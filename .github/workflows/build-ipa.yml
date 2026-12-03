@@ -25,10 +25,6 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Discover history (temporary)
-        continue-on-error: true
-        run: python3 scripts/discover.py
-
       - name: Logic tests
         run: |
           set -e
@@ -38,7 +34,7 @@ jobs:
           build risk_tests RoliTest/RiskAnalyzer.swift tests/risk/main.swift
           build changes_tests RoliTest/WhatChanged.swift tests/changes/main.swift
           build market_tests RoliTest/RolimonsMarket.swift tests/market/main.swift
-          build item_tests RoliTest/ItemHistory.swift RoliTest/RolimonsMarket.swift tests/items/main.swift
+          build item_tests RoliTest/ItemHistory.swift RoliTest/RolimonsMarket.swift RoliTest/RolimonsItemHistory.swift tests/items/main.swift
 
       - name: Install XcodeGen
         run: brew install xcodegen

@@ -1,4 +1,4 @@
-// Item page logic tests: value history series and labels.
+// Item page logic tests: value history series, labels and Rolimons page history.
 import Foundation
 
 var failures = 0
@@ -66,6 +66,47 @@ check(TradeAd.total(ad.offer, values: vals) == 1600 && TradeAd.total(ad.request,
 check(ad.requests(3) && !ad.requests(1), "request filter looks only at the request side")
 check(abs((TradeAd.percentForTaker(offer: 1600, request: 1400) ?? 0) - 14.2857) < 0.01, "badge percent for the taker")
 check(TradeAd.percentForTaker(offer: 1600, request: 0) == nil, "no badge for tag-only requests")
+
+// Merge and downsample
+let m = ItemHistory.merge([[ItemHistory.Point(date: t0, value: 1), ItemHistory.Point(date: now, value: 2)],
+                           [ItemHistory.Point(date: now, value: 3)]])
+check(m.map(\.value) == [1, 3], "merge: later list wins on the same timestamp")
+let many = (0..<5000).map { ItemHistory.Point(date: t0.addingTimeInterval(Double($0) * 60), value: $0) }
+let small = ItemHistory.downsample(many, maxPoints: 500)
+check(small.count <= 500 && small.last == many.last && small.first?.date ?? now <= many[10].date,
+      "downsample keeps <= 500 points and the latest (\(small.count))")
+check(ItemHistory.downsample(Array(many.prefix(10))).count == 10, "short series unchanged")
+
+// Page variable extraction, including brackets inside strings
+let html = #"<script>var other = 1; var value_changes = [[1,0,null,"a]b"],[2,1,null,500]]; var history_data = {"timestamp":[10,20],"rap":[5,null]};</script>"#
+let parsed = RolimonsItemHistory.parse(html: html, now: now)
+check(parsed?.values == [[2, 500]], "value changes: only type 1, strings with brackets skipped (\(String(describing: parsed?.values)))")
+check(parsed?.raps == [[10, 5]], "rap samples, nulls skipped")
+check(RolimonsItemHistory.parse(html: "<html></html>") == nil, "page without history returns nil")
+
+// Live Rolimons item pages
+do {
+    let items = try await RolimonsAPI.cachedOrFetch()
+    for (id, expectValue) in [(Int64(527365852), true), (Int64(1028606), false), (Int64(2528066922), false)] {
+        let started = Date()
+        let h = try await RolimonsItemHistory.load(id)
+        let secs = Date().timeIntervalSince(started)
+        let live = items.items[String(id)]
+        print("history \(id): \(h.values.count) value changes, \(h.raps.count) RAP samples, \(String(format: "%.1f", secs))s")
+        check(h.raps.count > 1000, "\(id) has long RAP history")
+        check(expectValue ? h.values.count > 10 : true, "\(id) value changes present when it has a value")
+        if expectValue, let value = live?.value {
+            check(h.values.last?[1] == value, "\(id) latest value change matches Rolimons value \(value) (\(h.values.last?[1] ?? -1))")
+        }
+        if let rap = live?.rap, let last = h.raps.last?[1] {
+            check(abs(last - rap) <= max(rap / 10, 5), "\(id) latest RAP sample \(last) close to current RAP \(rap)")
+        }
+        let again = try await RolimonsItemHistory.load(id)
+        check(abs(again.fetchedAt.timeIntervalSince(h.fetchedAt)) < 1, "\(id) served from the 1-hour cache")
+    }
+} catch {
+    check(false, "live history failed: \(error)")
+}
 
 print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)

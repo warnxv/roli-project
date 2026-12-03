@@ -25,6 +25,27 @@ enum ItemHistory {
         return byDate.map { Point(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
     }
 
+    /// Merges point lists (later lists win on equal timestamps), oldest first.
+    static func merge(_ lists: [[Point]]) -> [Point] {
+        var byDate: [Date: Int] = [:]
+        for list in lists { for p in list { byDate[p.date] = p.value } }
+        return byDate.map { Point(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
+    }
+
+    /// At most `maxPoints` points, evenly bucketed by time (keeping the last point of each bucket
+    /// and always the final point), so long histories stay fast to draw.
+    static func downsample(_ points: [Point], maxPoints: Int = 500) -> [Point] {
+        guard points.count > maxPoints, let first = points.first?.date, let last = points.last?.date,
+              last > first else { return points }
+        let span = last.timeIntervalSince(first)
+        var buckets: [Int: Point] = [:]
+        for p in points {
+            let b = min(maxPoints - 1, Int(p.date.timeIntervalSince(first) / span * Double(maxPoints)))
+            buckets[b] = p
+        }
+        return buckets.keys.sorted().map { buckets[$0]! }
+    }
+
     /// Current = now (on the chart: everything recorded up to now); the others look back from now.
     enum Range: String, CaseIterable, Identifiable {
         case current = "Current", day = "Past Day", week = "Past Week", month = "Past Month"
