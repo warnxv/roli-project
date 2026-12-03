@@ -25,18 +25,30 @@ enum ItemHistory {
         return byDate.map { Point(date: $0.key, value: $0.value) }.sorted { $0.date < $1.date }
     }
 
+    /// Current = now (on the chart: everything recorded up to now); the others look back from now.
     enum Range: String, CaseIterable, Identifiable {
-        case day = "Day", week = "Week", month = "Month", all = "All Time"
+        case current = "Current", day = "Past Day", week = "Past Week", month = "Past Month"
         var id: String { rawValue }
 
         var seconds: TimeInterval? {
             switch self {
+            case .current: return nil
             case .day: return 86_400
             case .week: return 7 * 86_400
             case .month: return 30 * 86_400
-            case .all: return nil
             }
         }
+    }
+
+    /// The value in force at `date`: the latest point at or before it.
+    static func value(at date: Date, in points: [Point]) -> Int? {
+        points.last { $0.date <= date }?.value
+    }
+
+    /// The value at the start of the range (or the latest value for Current).
+    static func value(for range: Range, in points: [Point], now: Date = Date()) -> Int? {
+        guard let seconds = range.seconds else { return points.last?.value }
+        return value(at: now.addingTimeInterval(-seconds), in: points)
     }
 
     /// Points inside the range. When earlier points exist, the value in force at the start of the

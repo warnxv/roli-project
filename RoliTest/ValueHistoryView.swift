@@ -6,7 +6,7 @@ struct ValueHistoryView: View {
     let name: String
     let points: [ItemHistory.Point]
 
-    @State private var range: ItemHistory.Range = .all
+    @State private var range: ItemHistory.Range = .current
     @State private var selected: ItemHistory.Point?
 
     private var visible: [ItemHistory.Point] { ItemHistory.window(points, range: range) }

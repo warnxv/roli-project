@@ -27,13 +27,20 @@ let pts = [ItemHistory.Point(date: now.addingTimeInterval(-40 * day), value: 10)
            ItemHistory.Point(date: now.addingTimeInterval(-10 * day), value: 20),
            ItemHistory.Point(date: now.addingTimeInterval(-2 * day), value: 30),
            ItemHistory.Point(date: now.addingTimeInterval(-3600), value: 40)]
-check(ItemHistory.window(pts, range: .all, now: now).map(\.value) == [10, 20, 30, 40], "all time keeps every point")
+check(ItemHistory.window(pts, range: .current, now: now).map(\.value) == [10, 20, 30, 40], "current chart keeps every point")
 let month = ItemHistory.window(pts, range: .month, now: now)
 check(month.map(\.value) == [10, 20, 30, 40] && month.first?.date == now.addingTimeInterval(-30 * day),
       "month starts with the value in force 30 days ago")
 check(ItemHistory.window(pts, range: .week, now: now).map(\.value) == [20, 30, 40], "week window")
 check(ItemHistory.window(pts, range: .day, now: now).map(\.value) == [30, 40], "day window")
 check(ItemHistory.window([pts[3]], range: .day, now: now).map(\.value) == [40], "no earlier point, nothing added")
+
+// Value at a point in time
+check(ItemHistory.value(for: .current, in: pts, now: now) == 40, "current value is the latest")
+check(ItemHistory.value(for: .day, in: pts, now: now) == 30, "value a day ago")
+check(ItemHistory.value(for: .week, in: pts, now: now) == 20, "value a week ago")
+check(ItemHistory.value(for: .month, in: pts, now: now) == 10, "value a month ago")
+check(ItemHistory.value(for: .month, in: Array(pts.suffix(2)), now: now) == nil, "no data from a month ago")
 
 check(ItemHistory.demandLabel(0) == "Terrible" && ItemHistory.demandLabel(4) == "Amazing", "demand labels")
 check(ItemHistory.demandLabel(-1) == "None" && ItemHistory.demandLabel(9) == "None", "unknown demand")
