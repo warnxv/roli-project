@@ -58,3 +58,12 @@ extension CatalogItem {
         }.prefix(50))
     }
 }
+
+extension CatalogItem {
+    /// An item from my inventory: Rolimons details when Rolimons lists it, otherwise the inventory's own numbers.
+    static func owned(assetId: Int64, name: String, value: Int, rap: Int, lookup: [Int64: CatalogItem]) -> CatalogItem {
+        if let known = lookup[assetId] { return known }
+        return CatalogItem(id: assetId, name: name, acronym: "", value: value, rap: rap, hasValue: false,
+                           demand: -1, trend: -1, projected: false, hyped: false, rare: false)
+    }
+}

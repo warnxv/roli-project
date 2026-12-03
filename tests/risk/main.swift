@@ -52,6 +52,18 @@ check(RiskAnalyzer.level(items: three, warnings: RiskAnalyzer.warnings(for: thre
 let dup = item(15, demand: 1)
 check(RiskAnalyzer.warnings(for: [dup, dup], history: []).count == 1, "duplicate items warn once")
 
+// Owned items use Rolimons details when listed, inventory numbers otherwise
+let known = item(20, value: 5000, demand: 0)
+let fromRolimons = CatalogItem.owned(assetId: 20, name: "x", value: 1, rap: 1, lookup: [20: known])
+check(fromRolimons == known, "owned item uses Rolimons details")
+let unlisted = CatalogItem.owned(assetId: 21, name: "Unlisted", value: 300, rap: 300, lookup: [20: known])
+check(unlisted.name == "Unlisted" && unlisted.value == 300 && unlisted.demand == -1, "owned item not on Rolimons keeps its own numbers")
+check(RiskAnalyzer.warnings(for: [unlisted], history: []).isEmpty, "unlisted owned item has no Rolimons warnings")
+
+// Warnings cover both sides
+let both = [item(22, projected: true), item(23, demand: 1)]
+check(kinds(RiskAnalyzer.warnings(for: both, history: [])) == [.projected, .lowDemand], "warnings for give and get items")
+
 // Live Rolimons data produces the expected warnings
 do {
     let items = CatalogItem.all(from: try await RolimonsAPI.cachedOrFetch())

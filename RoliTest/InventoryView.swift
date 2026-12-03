@@ -29,7 +29,7 @@ struct InventoryView: View {
     }
 }
 
-/// Header, totals and item list for any player's inventory. Used by My Inventory and Search Players.
+/// Header, totals and item list for the inventory.
 struct InventoryContentView: View {
     let state: InventoryState
     let errorMessage: String?
@@ -47,8 +47,8 @@ struct InventoryContentView: View {
             if state.rows.isEmpty {
                 darkRow {
                     Text(state.inventoryHidden
-                         ? "Couldn't read this inventory. It may be private (inventory visibility not set to Everyone)."
-                         : "No limiteds found. If this player owns limiteds, their inventory may be private.")
+                         ? "Couldn't read your inventory. It may be private. Set inventory visibility to Everyone in Roblox privacy settings."
+                         : "No limiteds found. If you do own limiteds, your inventory may be private.")
                         .font(.subheadline)
                         .foregroundColor(Theme.muted)
                         .padding(.vertical, 12)

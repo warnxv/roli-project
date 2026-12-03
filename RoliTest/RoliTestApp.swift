@@ -5,7 +5,6 @@ import UserNotifications
 struct RoliTestApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var inventory = InventoryStore()
-    @StateObject private var playerSearch = PlayerSearchStore()
     @StateObject private var catalog = ItemCatalog()
     @StateObject private var trade = TradeStore()
     @StateObject private var risk = RiskStore()
@@ -14,7 +13,6 @@ struct RoliTestApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(inventory)
-                .environmentObject(playerSearch)
                 .environmentObject(catalog)
                 .environmentObject(trade)
                 .environmentObject(risk)
