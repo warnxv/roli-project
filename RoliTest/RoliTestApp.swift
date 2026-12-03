@@ -4,10 +4,12 @@ import UserNotifications
 @main
 struct RoliTestApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var inventory = InventoryStore()
 
     var body: some Scene {
         WindowGroup {
             HomeView()
+                .environmentObject(inventory)
         }
     }
 }

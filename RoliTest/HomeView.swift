@@ -48,7 +48,10 @@ struct HomeView: View {
                 }
             }
             .navigationDestination(for: AppSection.self) { section in
-                PlaceholderView(section: section)
+                switch section {
+                case .inventory: InventoryView()
+                default: PlaceholderView(section: section)
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
         }
