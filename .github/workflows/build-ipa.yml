@@ -29,6 +29,10 @@ jobs:
         continue-on-error: true
         run: python3 scripts/api_check.py
 
+      - name: Investigate migrated item IDs (temporary)
+        continue-on-error: true
+        run: python3 scripts/investigate_ids.py
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
