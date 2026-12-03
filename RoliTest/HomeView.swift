@@ -16,7 +16,7 @@ struct HomeView: View {
         NavigationStack(path: $router.path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Roli")
+                    Text("vault")
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundColor(Theme.text)
                         .padding(.top, 12)

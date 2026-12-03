@@ -272,10 +272,10 @@ def main():
             ],
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ad["ts"])),
         }
-        post(webhook, {"username": "Roli ad alerts", "embeds": [embed]})
+        post(webhook, {"username": "vault", "embeds": [embed]})
         time.sleep(1)
     if len(new) > MAX_POSTS:
-        post(webhook, {"username": "Roli ad alerts",
+        post(webhook, {"username": "vault",
                        "content": f"+{len(new) - MAX_POSTS} more new ads want your items."})
 
 
