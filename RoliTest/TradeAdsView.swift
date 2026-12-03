@@ -16,49 +16,50 @@ struct TradeAdsView: View {
     }
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            List {
+        List {
+            Section {
                 darkRow {
                     Toggle(isOn: $onlyMine) {
                         Text("Only ads with items I own").font(.subheadline).foregroundColor(Theme.text)
                     }
-                    .tint(Theme.muted)
+                    .tint(Theme.faint)
                 }
                 if onlyMine && inventory.state == nil {
                     darkRow { note("Your inventory hasn't loaded yet.") }
                 }
+                if let errorMessage { darkRow { note("Couldn't load ads: \(errorMessage)") } }
+            } footer: {
                 if let ads {
-                    darkRow {
-                        HStack(spacing: 0) {
-                            Text("Updated ")
-                            Text(ads.fetchedAt, style: .relative)
-                            Text(" ago · \(shown.count) ads")
-                        }
-                        .font(.caption2).foregroundColor(Theme.muted)
+                    HStack(spacing: 0) {
+                        Text("Updated ")
+                        Text(ads.fetchedAt, style: .relative)
+                        Text(" ago · \(shown.count) ads")
                     }
-                    if shown.isEmpty { darkRow { note(onlyMine ? "No recent ads involve your items." : "No recent ads.") } }
-                    ForEach(shown) { ad in
+                    .font(.caption2)
+                    .foregroundColor(Theme.faint)
+                }
+            }
+
+            if ads != nil {
+                if shown.isEmpty {
+                    Section { darkRow { note(onlyMine ? "No recent ads involve your items." : "No recent ads.") } }
+                }
+                ForEach(shown) { ad in
+                    Section {
                         darkRow { AdRow(ad: ad, catalog: catalog.byId, owned: owned) }
                     }
-                } else if loading {
-                    darkRow { ProgressView().tint(Theme.muted) }
                 }
-                if let errorMessage { darkRow { note("Couldn't load ads: \(errorMessage)") } }
+            } else if loading {
+                Section { darkRow { ProgressView().tint(Theme.muted) } }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .refreshable { await load(force: true) }
         }
+        .cardList()
+        .refreshable { await load(force: true) }
         .darkNavigationBar("Trade Ads")
         .task {
             await load(force: false)
             await inventory.loadIfStale()
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.footnote).foregroundColor(Theme.muted)
     }
 
     private func load(force: Bool) async {
@@ -108,6 +109,7 @@ private struct AdRow: View {
                 }
             }
             ForEach(Array(side.items.enumerated()), id: \.offset) { _, id in
+                ItemLink(id: id, name: catalog[id]?.name ?? "Item \(id)") {
                 HStack {
                     Text(catalog[id]?.name ?? "Item \(id)")
                         .font(.system(size: 14))
@@ -120,6 +122,7 @@ private struct AdRow: View {
                     Text(catalog[id].map { $0.value.formatted() } ?? "–")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(Theme.text)
+                }
                 }
             }
             if side.robux > 0 {

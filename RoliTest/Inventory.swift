@@ -90,6 +90,7 @@ enum InventoryService {
         let stale = await LimitedStatus.nonLimitedAssets(among: Array(Set(owned.map(\.assetId))))
         let grouped = Dictionary(grouping: owned.filter { !stale.contains($0.assetId) }, by: \.assetId)
         let thumbnails = await RobloxAPI.assetThumbnails(Array(grouped.keys))
+        ThumbnailCache.remember(thumbnails)
         let previous = SnapshotStore.latest()
 
         var rows: [InventoryRow] = []

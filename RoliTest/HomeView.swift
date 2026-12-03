@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct HomeView: View {
+    @StateObject private var router = Router()
+
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
     private var buildLabel: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -9,44 +13,34 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.background.ignoresSafeArea()
-
-                VStack(alignment: .leading, spacing: 0) {
+        NavigationStack(path: $router.path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
                     Text("Roli")
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.system(size: 30, weight: .semibold))
                         .foregroundColor(Theme.text)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 24)
-                        .padding(.bottom, 16)
+                        .padding(.top, 12)
 
-                    ForEach(AppSection.allCases) { section in
-                        NavigationLink(value: section) {
-                            HStack {
-                                Text(section.title)
-                                    .font(.system(size: 18))
-                                    .foregroundColor(Theme.text)
-                                Spacer()
-                                Text("›")
-                                    .foregroundColor(Theme.muted)
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(AppSection.allCases) { section in
+                            NavigationLink(value: section) {
+                                HomeTile(section: section)
                             }
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 14)
-                            .contentShape(Rectangle())
+                            .buttonStyle(TileButtonStyle())
                         }
-                        Theme.divider.frame(height: 1).padding(.leading, 24)
                     }
-
-                    Spacer()
 
                     Text(buildLabel)
                         .font(.caption2)
-                        .foregroundColor(Theme.muted)
+                        .foregroundColor(Theme.faint)
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 8)
+                        .padding(.top, 8)
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: AppSection.self) { section in
                 switch section {
                 case .inventory: InventoryView()
@@ -57,8 +51,39 @@ struct HomeView: View {
                 case .whatChanged: WhatChangedView()
                 }
             }
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: ItemRoute.self) { route in
+                ItemDetailView(route: route)
+            }
         }
         .tint(Theme.text)
+        .environmentObject(router)
+    }
+}
+
+private struct HomeTile: View {
+    let section: AppSection
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: section.symbol)
+                .font(.system(size: 22, weight: .regular))
+                .foregroundColor(Theme.text)
+            Text(section.title)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundColor(Theme.text)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .padding(16)
+    }
+}
+
+/// Card background that lightens slightly while pressed.
+private struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Theme.cardRaised : Theme.card)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

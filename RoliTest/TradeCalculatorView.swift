@@ -35,16 +35,12 @@ struct TradeCalculatorView: View {
     @State private var pickingSide: TradeSide?
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            List {
-                side(.give, items: trade.give)
-                side(.get, items: trade.get)
-                summary
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+        List {
+            side(.give, items: trade.give)
+            side(.get, items: trade.get)
+            summary
         }
+        .cardList()
         .darkNavigationBar("Trade Calculator")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -56,23 +52,21 @@ struct TradeCalculatorView: View {
         }
     }
 
-    @ViewBuilder
     private func side(_ side: TradeSide, items: [PickedItem]) -> some View {
-        darkRow {
-            HStack {
-                TotalsLine(label: side.rawValue, items: items)
-                Spacer()
-                Button("+ Add") { pickingSide = side }
-                    .buttonStyle(.borderless)
-                    .foregroundColor(Theme.text)
+        Section {
+            darkRow {
+                HStack {
+                    TotalsLine(label: side.rawValue, items: items)
+                    Spacer()
+                    AddButton { pickingSide = side }
+                }
             }
-            .padding(.top, 8)
-        }
-        if items.isEmpty {
-            darkRow { Text("No items").font(.footnote).foregroundColor(Theme.muted) }
-        }
-        ForEach(items) { picked in
-            darkRow { PickedItemRow(picked: picked) { trade.remove(picked) } }
+            if items.isEmpty {
+                darkRow { note("No items") }
+            }
+            ForEach(items) { picked in
+                darkRow { PickedItemRow(picked: picked) { trade.remove(picked) } }
+            }
         }
     }
 
@@ -82,38 +76,50 @@ struct TradeCalculatorView: View {
         let diff = get - give
         let verdict = TradeVerdict.evaluate(give: give, get: get)
 
-        return darkRow {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Difference").font(.caption).foregroundColor(Theme.muted)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text((diff > 0 ? "+" : "") + diff.formatted())
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(Theme.text)
-                    if let pct = TradeVerdict.percent(give: give, get: get) {
-                        Text(String(format: "%+.1f%%", pct))
-                            .font(.subheadline)
-                            .foregroundColor(Theme.muted)
+        return Section {
+            darkRow {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Difference").font(.caption).foregroundColor(Theme.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text((diff > 0 ? "+" : "") + diff.formatted())
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundColor(Theme.text)
+                        if let pct = TradeVerdict.percent(give: give, get: get) {
+                            Text(String(format: "%+.1f%%", pct))
+                                .font(.subheadline)
+                                .foregroundColor(Theme.muted)
+                        }
+                    }
+                    Text("RAP difference \((trade.get.totalRAP - trade.give.totalRAP).formatted())")
+                        .font(.caption)
+                        .foregroundColor(Theme.muted)
+                    if let verdict {
+                        Text(verdict.rawValue)
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundColor(Theme.text)
+                            .padding(.top, 4)
                     }
                 }
-                Text("RAP difference \((trade.get.totalRAP - trade.give.totalRAP).formatted())")
-                    .font(.caption)
-                    .foregroundColor(Theme.muted)
-                if let verdict {
-                    Text(verdict.rawValue)
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundColor(color(for: verdict))
-                        .padding(.top, 4)
-                }
+                .padding(.vertical, 6)
             }
-            .padding(.vertical, 10)
         }
     }
+}
 
-    private func color(for verdict: TradeVerdict) -> Color {
-        switch verdict {
-        case .win: return Color(red: 0.45, green: 0.8, blue: 0.5)
-        case .fair: return Theme.text
-        case .lose: return Color(red: 0.9, green: 0.45, blue: 0.45)
+/// "+ Add" pill used by the calculators.
+struct AddButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Add", systemImage: "plus")
+                .font(.subheadline.weight(.medium))
+                .foregroundColor(Theme.text)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Theme.cardRaised)
+                .clipShape(Capsule())
         }
+        .buttonStyle(.plain)
     }
 }

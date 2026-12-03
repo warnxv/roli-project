@@ -34,6 +34,7 @@ jobs:
           build risk_tests RoliTest/RiskAnalyzer.swift tests/risk/main.swift
           build changes_tests RoliTest/WhatChanged.swift tests/changes/main.swift
           build market_tests RoliTest/RolimonsMarket.swift tests/market/main.swift
+          build item_tests RoliTest/ItemHistory.swift tests/items/main.swift
 
       - name: Install XcodeGen
         run: brew install xcodegen

@@ -57,8 +57,7 @@ struct ItemPickerSheet: View {
                         }
                     }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .cardList()
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Item name or acronym")
             .darkNavigationBar("Add Item")
@@ -111,11 +110,17 @@ struct PickedItemRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            CatalogItemLine(item: picked.item)
-            Button(action: onRemove) {
-                Text("✕").font(.system(size: 13)).foregroundColor(Theme.muted)
+            ItemLink(id: picked.item.id, name: picked.item.name) {
+                CatalogItemLine(item: picked.item)
             }
-            .buttonStyle(.borderless)
+            Button(action: onRemove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Theme.muted)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 }

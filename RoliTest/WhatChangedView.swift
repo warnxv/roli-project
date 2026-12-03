@@ -15,15 +15,38 @@ struct WhatChangedView: View {
     @State private var loaded = false
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            List { content }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .refreshable { await inventory.refresh(force: true) }
+        List {
+            Section {
+                darkRow {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let baseline {
+                            HStack(spacing: 0) {
+                                Text("Last checked ")
+                                Text(baseline.checkedAt, style: .relative)
+                                Text(" ago")
+                            }
+                            .font(.subheadline)
+                            .foregroundColor(Theme.text)
+                            Text(baseline.checkedAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption)
+                                .foregroundColor(Theme.muted)
+                        } else if loaded {
+                            Text("First check. Changes will show from your next visit.")
+                                .font(.subheadline)
+                                .foregroundColor(Theme.muted)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            content
         }
+        .cardList()
+        .refreshable { await inventory.refresh(force: true) }
         .darkNavigationBar("What Changed")
         .onAppear {
+            // Load once per visit: returning from an item page must not reset the comparison.
+            guard !loaded else { return }
             baseline = WhatChanged.loadBaseline()
             loaded = true
         }
@@ -33,39 +56,17 @@ struct WhatChangedView: View {
 
     @ViewBuilder
     private var content: some View {
-        darkRow {
-            VStack(alignment: .leading, spacing: 2) {
-                if let baseline {
-                    HStack(spacing: 0) {
-                        Text("Last checked ")
-                        Text(baseline.checkedAt, style: .relative)
-                        Text(" ago")
-                    }
-                    .font(.subheadline)
-                    .foregroundColor(Theme.text)
-                    Text(baseline.checkedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption)
-                        .foregroundColor(Theme.muted)
-                } else if loaded {
-                    Text("First check. Changes will show from your next visit.")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.muted)
-                }
-            }
-            .padding(.vertical, 6)
-        }
-
         if let state = inventory.state, let baseline {
             if state.rows.isEmpty {
-                darkRow { note("Your inventory came back empty (it may be private), so nothing can be compared.") }
+                Section { darkRow { note("Your inventory came back empty (it may be private), so nothing can be compared.") } }
             } else {
                 report(WhatChanged.compare(old: baseline.holdings, new: state.holdings))
             }
         } else if inventory.state == nil {
             if inventory.isLoading {
-                darkRow { ProgressView().tint(Theme.muted) }
+                Section { darkRow { ProgressView().tint(Theme.muted) } }
             } else if let error = inventory.errorMessage {
-                darkRow { note(error) }
+                Section { darkRow { note(error) } }
             }
         }
     }
@@ -73,45 +74,42 @@ struct WhatChangedView: View {
     @ViewBuilder
     private func report(_ report: WhatChangedReport) -> some View {
         if report.isEmpty {
-            darkRow {
-                Text("Nothing changed")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(Theme.text)
-                    .padding(.vertical, 8)
+            Section {
+                darkRow {
+                    Text("Nothing changed")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(Theme.text)
+                        .padding(.vertical, 6)
+                }
             }
         }
         if !report.valueChanges.isEmpty {
-            heading("Value")
-            ForEach(report.valueChanges) { change in
-                darkRow { changeLine(change, label: nil) }
-            }
+            Section {
+                ForEach(report.valueChanges) { change in
+                    darkRow { ItemLink(id: Int64(change.id) ?? 0, name: change.name) { changeLine(change, label: nil) } }
+                }
+            } header: { sectionTitle("Value") }
         }
         if !report.rapChanges.isEmpty {
-            heading("RAP (moved 10% or more)")
-            ForEach(report.rapChanges) { change in
-                darkRow { changeLine(change, label: "RAP ") }
-            }
+            Section {
+                ForEach(report.rapChanges) { change in
+                    darkRow { ItemLink(id: Int64(change.id) ?? 0, name: change.name) { changeLine(change, label: "RAP ") } }
+                }
+            } header: { sectionTitle("RAP (moved 10% or more)") }
         }
         if !report.gained.isEmpty {
-            heading("Gained")
-            ForEach(report.gained) { item in
-                darkRow { countLine(item, sign: "+") }
-            }
+            Section {
+                ForEach(report.gained) { item in
+                    darkRow { ItemLink(id: Int64(item.id) ?? 0, name: item.name) { countLine(item, sign: "+") } }
+                }
+            } header: { sectionTitle("Gained") }
         }
         if !report.lost.isEmpty {
-            heading("Lost")
-            ForEach(report.lost) { item in
-                darkRow { countLine(item, sign: "−") }
-            }
-        }
-    }
-
-    private func heading(_ title: String) -> some View {
-        darkRow {
-            Text(title)
-                .font(.caption)
-                .foregroundColor(Theme.muted)
-                .padding(.top, 10)
+            Section {
+                ForEach(report.lost) { item in
+                    darkRow { ItemLink(id: Int64(item.id) ?? 0, name: item.name) { countLine(item, sign: "−") } }
+                }
+            } header: { sectionTitle("Lost") }
         }
     }
 
@@ -146,10 +144,6 @@ struct WhatChangedView: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundColor(Theme.muted)
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.footnote).foregroundColor(Theme.muted)
     }
 
     /// Leaving the tab marks everything as seen. An empty (possibly private) inventory is not saved.

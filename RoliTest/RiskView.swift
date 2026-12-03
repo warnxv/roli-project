@@ -38,16 +38,12 @@ struct RiskView: View {
     private var items: [CatalogItem] { (risk.give + risk.get).map(\.item) }
 
     var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            List {
-                side(.give, items: risk.give, empty: "Add items from your inventory.")
-                side(.get, items: risk.get, empty: "Add any limited.")
-                assessment
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+        List {
+            side(.give, items: risk.give, empty: "Add items from your inventory.")
+            side(.get, items: risk.get, empty: "Add any limited.")
+            assessment
         }
+        .cardList()
         .darkNavigationBar("Risk")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -67,23 +63,21 @@ struct RiskView: View {
         }
     }
 
-    @ViewBuilder
     private func side(_ side: TradeSide, items: [PickedItem], empty: String) -> some View {
-        darkRow {
-            HStack {
-                TotalsLine(label: side.rawValue, items: items)
-                Spacer()
-                Button("+ Add") { pickingSide = side }
-                    .buttonStyle(.borderless)
-                    .foregroundColor(Theme.text)
+        Section {
+            darkRow {
+                HStack {
+                    TotalsLine(label: side.rawValue, items: items)
+                    Spacer()
+                    AddButton { pickingSide = side }
+                }
             }
-            .padding(.top, 8)
-        }
-        if items.isEmpty {
-            darkRow { Text(empty).font(.footnote).foregroundColor(Theme.muted) }
-        }
-        ForEach(items) { picked in
-            darkRow { PickedItemRow(picked: picked) { risk.remove(picked) } }
+            if items.isEmpty {
+                darkRow { note(empty) }
+            }
+            ForEach(items) { picked in
+                darkRow { PickedItemRow(picked: picked) { risk.remove(picked) } }
+            }
         }
     }
 
@@ -92,40 +86,48 @@ struct RiskView: View {
         let items = self.items
         let warnings = RiskAnalyzer.warnings(for: items, history: history)
         if let level = RiskAnalyzer.level(items: items, warnings: warnings) {
-            darkRow {
-                Text(level.rawValue)
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(color(for: level))
-                    .padding(.vertical, 8)
-            }
-            if warnings.isEmpty {
-                darkRow { Text("No warnings.").font(.subheadline).foregroundColor(Theme.muted) }
-            }
-            ForEach(warnings) { warning in
+            Section {
                 darkRow {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(warning.itemName)
-                            .font(.caption)
-                            .foregroundColor(Theme.muted)
-                        Text(warning.message)
-                            .font(.subheadline)
-                            .foregroundColor(warning.isSevere ? color(for: .avoid) : Theme.text)
+                    HStack(spacing: 10) {
+                        Image(systemName: symbol(for: level))
+                            .font(.system(size: 22))
+                            .foregroundColor(Theme.text)
+                        Text(level.rawValue)
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundColor(Theme.text)
+                    }
+                    .padding(.vertical, 6)
+                }
+                if warnings.isEmpty {
+                    darkRow { note("No warnings.") }
+                }
+                ForEach(warnings) { warning in
+                    darkRow {
+                        ItemLink(id: warning.itemId, name: warning.itemName) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(warning.itemName)
+                                    .font(.caption)
+                                    .foregroundColor(Theme.muted)
+                                Text(warning.message)
+                                    .font(.subheadline.weight(warning.isSevere ? .semibold : .regular))
+                                    .foregroundColor(Theme.text)
+                            }
+                        }
                     }
                 }
-            }
-            darkRow {
+            } footer: {
                 Text("Value drops use your own snapshots, so they only show for items you've owned.")
                     .font(.caption2)
-                    .foregroundColor(Theme.muted.opacity(0.7))
+                    .foregroundColor(Theme.faint)
             }
         }
     }
 
-    private func color(for level: RiskLevel) -> Color {
+    private func symbol(for level: RiskLevel) -> String {
         switch level {
-        case .safe: return Color(red: 0.45, green: 0.8, blue: 0.5)
-        case .caution: return Color(red: 0.95, green: 0.75, blue: 0.35)
-        case .avoid: return Color(red: 0.9, green: 0.45, blue: 0.45)
+        case .safe: return "checkmark.shield"
+        case .caution: return "exclamationmark.triangle"
+        case .avoid: return "xmark.octagon"
         }
     }
 }
@@ -182,8 +184,7 @@ struct OwnedItemPickerSheet: View {
                         }
                     }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .cardList()
             }
             .darkNavigationBar("Your Items")
             .toolbar {

@@ -37,30 +37,34 @@ struct InventoryContentView: View {
 
     var body: some View {
         List {
-            header
-            totals
-
-            if let errorMessage {
-                darkRow { Text("Couldn't refresh: \(errorMessage)").font(.footnote).foregroundColor(.red.opacity(0.8)) }
+            Section {
+                header
+                totals
+                if let errorMessage {
+                    darkRow { note("Couldn't refresh: \(errorMessage)") }
+                }
             }
 
-            if state.rows.isEmpty {
-                darkRow {
-                    Text(state.inventoryHidden
-                         ? "Couldn't read your inventory. It may be private. Set inventory visibility to Everyone in Roblox privacy settings."
-                         : "No limiteds found. If you do own limiteds, your inventory may be private.")
-                        .font(.subheadline)
-                        .foregroundColor(Theme.muted)
-                        .padding(.vertical, 12)
+            Section {
+                if state.rows.isEmpty {
+                    darkRow {
+                        note(state.inventoryHidden
+                             ? "Couldn't read your inventory. It may be private. Set inventory visibility to Everyone in Roblox privacy settings."
+                             : "No limiteds found. If you do own limiteds, your inventory may be private.")
+                            .padding(.vertical, 8)
+                    }
+                } else {
+                    ForEach(state.rows) { item in
+                        darkRow {
+                            ItemLink(id: item.assetId, name: item.name) { ItemRow(item: item) }
+                        }
+                    }
                 }
-            } else {
-                ForEach(state.rows) { item in
-                    darkRow { ItemRow(item: item) }
-                }
+            } header: {
+                sectionTitle("Limiteds")
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .cardList()
         .refreshable { await refresh() }
     }
 
@@ -69,6 +73,7 @@ struct InventoryContentView: View {
             HStack(spacing: 14) {
                 RemoteImage(url: state.headshotURL)
                     .frame(width: 56, height: 56)
+                    .background(Theme.cardRaised)
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.displayName)
@@ -80,7 +85,7 @@ struct InventoryContentView: View {
                 }
                 Spacer()
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         }
     }
 
@@ -108,9 +113,9 @@ struct InventoryContentView: View {
                     Text(" ago")
                 }
                 .font(.caption2)
-                .foregroundColor(Theme.muted.opacity(0.7))
+                .foregroundColor(Theme.faint)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         }
     }
 }
@@ -122,7 +127,8 @@ private struct ItemRow: View {
         HStack(spacing: 12) {
             RemoteImage(url: item.thumbnailURL)
                 .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .background(Theme.cardRaised)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -150,11 +156,11 @@ private struct ItemRow: View {
                     .foregroundColor(Theme.muted)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 }
 
-/// Small ▲/▼ shown only when the number changed since the last snapshot.
+/// Small ▲/▼ shown only when the number changed. The only place green and red are used.
 struct TrendArrow: View {
     let trend: Trend
     var size: CGFloat = 11
@@ -162,16 +168,16 @@ struct TrendArrow: View {
     var body: some View {
         switch trend {
         case .up:
-            Text("▲").font(.system(size: size)).foregroundColor(Color(red: 0.45, green: 0.8, blue: 0.5))
+            Text("▲").font(.system(size: size)).foregroundColor(Theme.up)
         case .down:
-            Text("▼").font(.system(size: size)).foregroundColor(Color(red: 0.9, green: 0.45, blue: 0.45))
+            Text("▼").font(.system(size: size)).foregroundColor(Theme.down)
         case .none:
             EmptyView()
         }
     }
 }
 
-/// AsyncImage with a dark placeholder.
+/// AsyncImage with a quiet placeholder.
 struct RemoteImage: View {
     let url: String?
 
@@ -180,7 +186,7 @@ struct RemoteImage: View {
             if let image = phase.image {
                 image.resizable().scaledToFit()
             } else {
-                Color(white: 1, opacity: 0.06)
+                Color.clear
             }
         }
     }

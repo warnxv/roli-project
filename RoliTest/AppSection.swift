@@ -1,6 +1,6 @@
 import Foundation
 
-/// The pages reachable from the home menu, in menu order.
+/// The pages reachable from the home screen, in tile order.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case inventory = "My Inventory"
     case tradeCalculator = "Trade Calculator"
@@ -11,4 +11,16 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
     var title: String { rawValue }
+
+    /// SF Symbol for the home tile.
+    var symbol: String {
+        switch self {
+        case .inventory: return "shippingbox"
+        case .tradeCalculator: return "arrow.left.arrow.right"
+        case .risk: return "exclamationmark.shield"
+        case .marketPulse: return "waveform.path.ecg"
+        case .tradeAds: return "megaphone"
+        case .whatChanged: return "clock.arrow.circlepath"
+        }
+    }
 }
