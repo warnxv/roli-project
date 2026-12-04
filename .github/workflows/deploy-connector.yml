@@ -1,0 +1,42 @@
+name: Deploy Rolimons connector
+
+on:
+  push:
+    paths:
+      - "connector/**"
+      - ".github/workflows/deploy-connector.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-connector
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: connector
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: connector/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Deploy
+        run: npx wrangler deploy
+      - name: Set MCP_SECRET (Worker secret)
+        env:
+          MCP_SECRET: ${{ secrets.MCP_SECRET }}
+        run: |
+          if [ -z "$MCP_SECRET" ]; then
+            echo "::warning::MCP_SECRET GitHub secret not set — endpoint stays disabled (503) until it is."
+          else
+            printf '%s' "$MCP_SECRET" | npx wrangler secret put MCP_SECRET
+          fi

@@ -1,0 +1,6 @@
+name = "rolimons-mcp"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# Secret (not in code): MCP_SECRET — the random path segment. Endpoint: /mcp/<MCP_SECRET>
