@@ -80,6 +80,42 @@ r = await call("get_inventory", { username: "nobody" });
 assert.ok(r.err && r.text.includes("not found"));
 r = await call("get_item_trade_ads", { item: 21070012 });
 assert.equal(r.data.count, 1); assert.equal(r.data.ads[0].request.items[0], "Dominus Empyreus");
+assert.equal(r.data.ads[0].request.value, 15000000); assert.ok(r.data.note_history);
+
+// ad history store: a fake SQLite DO (in-memory), ads persist after leaving the live window
+{
+  const { AdStore } = await import("../src/index.js");
+  const rows = new Map();
+  const sql = { exec(q, ...a) {
+    if (q.startsWith("CREATE")) return { toArray: () => [] };
+    if (q.startsWith("INSERT")) { const had = rows.has(a[0]); if (!had) rows.set(a[0], { ad_id: a[0], ts: a[1], user_id: a[2], username: a[3], offer: a[4], request: a[5], items: a[6] }); return { rowsWritten: had ? 0 : 1 }; }
+    if (q.startsWith("DELETE")) { for (const [k, v] of rows) if (v.ts < a[0]) rows.delete(k); return {}; }
+    if (q.includes("MIN(ts)")) return { toArray: () => [{ t: Math.min(...[...rows.values()].map((r) => r.ts)) }] };
+    const needle = a[1].slice(1, -1);
+    return { toArray: () => [...rows.values()].filter((r) => r.ts >= a[0] && r.items.includes(needle)).sort((x, y) => y.ts - x.ts) };
+  } };
+  const store = new AdStore({ storage: { sql } });
+  const ADS = { idFromName: () => "g", get: () => ({ fetch: (u, init) => store.fetch(new Request(u, init)) }) };
+  const env2 = { MCP_SECRET: SECRET, ADS };
+  // older ads already stored (2 from same user, 1 too old)
+  store.ingest([
+    [10, now - 3600, 7, "old1", { items: [1365767] }, { items: [21070012] }],
+    [11, now - 7200, 7, "old1", { items: [1365767] }, { items: [21070012] }],
+    [12, now - 3 * 86400, 8, "ancient", { items: [1365767] }, { items: [21070012] }],
+  ]);
+  const call2 = async (args) => {
+    const res = await worker.fetch(new Request(`https://x/mcp/${SECRET}`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "tools/call", params: { name: "get_item_trade_ads", arguments: args } }) }), env2, { waitUntil() {} });
+    return JSON.parse((await res.json()).result.content[0].text);
+  };
+  let d = await call2({ item: "DE" });
+  assert.deepEqual(d.ads.map((x) => x.user), ["trader2", "old1"]); // newest first, one per user, 72h-old excluded
+  assert.equal(d.matching_ads, 3); assert.ok(rows.has(2)); // live ad was saved to the store
+  d = await call2({ item: "DE", one_per_user: false, side: "requesting" });
+  assert.equal(d.ads.length, 3);
+  d = await call2({ item: "VH", side: "offering", hours: 48 });
+  assert.equal(d.ads.length, 2); assert.equal(d.ads[0].offer.value, 320000);
+  await worker.scheduled({}, env2, {}); // cron path runs
+}
 r = await call("get_value_history", { item: "1365767" });
 assert.equal(r.data.roblox.change_30d.from, 290000); assert.equal(r.data.rolimons.points, 3);
 r = await call("get_item", { item: "zzz" });

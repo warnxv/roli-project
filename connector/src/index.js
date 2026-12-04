@@ -24,7 +24,69 @@ export default {
       return json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error: " + msg(e) } }, 500);
     }
   },
+  // Cron (every minute): copy Rolimons' short "recent ads" window into the ad store so history builds up.
+  async scheduled(event, env, ctx) {
+    if (!env.ADS) return;
+    const recent = await httpJson("https://api.rolimons.com/tradeads/v1/getrecentads");
+    await adStore(env).fetch("https://ads/ingest", { method: "POST", body: JSON.stringify({ ads: recent.trade_ads || [] }) });
+  },
 };
+
+// ---------------------------------------------------------------- trade ad store (SQLite Durable Object)
+
+const ADS_KEEP_HOURS = 48;
+const adStore = (env) => env.ADS.get(env.ADS.idFromName("global"));
+
+export class AdStore {
+  constructor(state) {
+    this.sql = state.storage.sql;
+    // One row per ad. `items` is ",id,id," over both sides so a LIKE finds an item without extra index writes.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS ads (
+      ad_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, user_id INTEGER, username TEXT,
+      offer TEXT, request TEXT, items TEXT)`);
+    this.lastPrune = 0;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const body = request.method === "POST" ? await request.json() : {};
+    if (url.pathname === "/ingest") return Response.json(this.ingest(body.ads || []));
+    if (url.pathname === "/query") return Response.json(this.query(body));
+    return new Response("Not found", { status: 404 });
+  }
+
+  ingest(ads) {
+    let added = 0;
+    for (const ad of ads) {
+      if (!Array.isArray(ad)) continue;
+      const [adId, ts, userId, username, offer = {}, request = {}] = ad;
+      if (!adId || !ts) continue;
+      const ids = [...(offer.items || []), ...(request.items || [])].map(String);
+      const cur = this.sql.exec(
+        "INSERT OR IGNORE INTO ads (ad_id, ts, user_id, username, offer, request, items) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        adId, ts, userId ?? null, username ?? null, JSON.stringify(offer), JSON.stringify(request), "," + ids.join(",") + ","
+      );
+      added += cur.rowsWritten ? 1 : 0;
+    }
+    const now = Date.now();
+    if (now - this.lastPrune > 3600e3) {
+      this.lastPrune = now;
+      this.sql.exec("DELETE FROM ads WHERE ts < ?", Math.floor(now / 1000) - ADS_KEEP_HOURS * 3600);
+    }
+    return { added };
+  }
+
+  query({ item, since }) {
+    const rows = this.sql
+      .exec("SELECT * FROM ads WHERE ts >= ? AND items LIKE ? ORDER BY ts DESC LIMIT 2000", since, `%,${item},%`)
+      .toArray();
+    const oldest = this.sql.exec("SELECT MIN(ts) AS t FROM ads").toArray()[0]?.t ?? null;
+    return {
+      oldest,
+      ads: rows.map((r) => [r.ad_id, r.ts, r.user_id, r.username, JSON.parse(r.offer), JSON.parse(r.request)]),
+    };
+  }
+}
 
 async function handle(request, env, ctx) {
   const url = new URL(request.url);
@@ -149,8 +211,19 @@ const TOOLS = [
   },
   {
     name: "get_item_trade_ads",
-    description: "Recent Rolimons trade ads that offer or request a given item.",
-    inputSchema: { type: "object", properties: { item: itemRef }, required: ["item"] },
+    description:
+      "Rolimons trade ads that offer or request a given item, newest first, from a stored history (up to 48 h, collected every minute) plus the live feed. Each ad includes the value of both sides. By default shows one ad per user.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        item: itemRef,
+        side: { type: "string", enum: ["any", "offering", "requesting"], description: "Only ads offering the item, only ads requesting it, or both (default any)" },
+        hours: { type: "number", minimum: 0.1, maximum: 48, description: "How far back to look (default 24)" },
+        limit: { type: "integer", minimum: 1, maximum: 100, description: "Max ads returned (default 30)" },
+        one_per_user: { type: "boolean", description: "Keep only each user's newest ad (default true)" },
+      },
+      required: ["item"],
+    },
     annotations: RO,
     run: getItemTradeAds,
   },
@@ -333,35 +406,69 @@ async function getInventory({ username }, c) {
   return out;
 }
 
-async function getItemTradeAds({ item }, c) {
+async function getItemTradeAds({ item, side = "any", hours = 24, limit = 30, one_per_user = true }, c) {
   const it = await resolveItem(item, c);
   const items = await loadItems(c);
-  const name = (id) => items.byId.get(String(id))?.name || String(id);
-  const out = { item: { id: it.id, name: it.name }, ads: [] };
+  const info = (id) => items.byId.get(String(id));
+  const name = (id) => info(id)?.name || String(id);
+  const total = (ids) => ids.reduce((s, id) => s + (info(id)?.value || 0), 0);
+  const id = String(it.id);
+  const now = Date.now() / 1000;
+  const since = Math.floor(now - clamp(Number(hours) || 24, 0.1, 48) * 3600);
+  limit = clamp(Math.floor(Number(limit) || 30), 1, 100);
+  const out = { item: { id: it.id, name: it.name, value: it.value }, ads: [] };
 
+  // Live window (last few minutes) — also fed into the store so nothing is missed between cron runs.
+  let live = [];
   try {
     const recent = await cachedJson("recentads", ADS_TTL, c, () => httpJson("https://api.rolimons.com/tradeads/v1/getrecentads"));
-    const now = Date.now() / 1000;
-    for (const ad of recent.trade_ads || []) {
-      if (!Array.isArray(ad)) continue;
-      const [adId, ts, userId, username, offer = {}, request = {}] = ad;
-      const offerIds = (offer.items || []).map(String);
-      const reqIds = (request.items || []).map(String);
-      const id = String(it.id);
-      if (!offerIds.includes(id) && !reqIds.includes(id)) continue;
-      out.ads.push({
-        ad_id: adId,
-        minutes_ago: ts ? Math.max(0, Math.round((now - ts) / 60)) : undefined,
-        user: username,
-        user_id: userId,
-        side: offerIds.includes(id) ? "offering" : "requesting",
-        offer: { items: offerIds.map(name), robux: offer.robux || undefined },
-        request: { items: reqIds.map(name), tags: request.tags?.length ? request.tags : undefined, robux: request.robux || undefined },
-      });
-    }
+    live = (recent.trade_ads || []).filter(Array.isArray);
   } catch (e) {
     out.recent_ads_error = "Couldn't load recent trade ads: " + msg(e);
   }
+
+  let stored = [];
+  if (c.env?.ADS) {
+    try {
+      const store = adStore(c.env);
+      if (live.length) await store.fetch("https://ads/ingest", { method: "POST", body: JSON.stringify({ ads: live }) });
+      const res = await (await store.fetch("https://ads/query", { method: "POST", body: JSON.stringify({ item: id, since }) })).json();
+      stored = res.ads || [];
+      if (res.oldest) out.history_covers_minutes = Math.round((now - res.oldest) / 60);
+    } catch (e) {
+      out.history_error = "Ad history unavailable: " + msg(e);
+    }
+  }
+
+  const seenAds = new Set();
+  const seenUsers = new Set();
+  const all = [...stored, ...live].sort((a, b) => (b[1] || 0) - (a[1] || 0));
+  let matched = 0;
+  for (const [adId, ts, userId, username, offer = {}, request = {}] of all) {
+    if (seenAds.has(adId) || (ts && ts < since)) continue;
+    seenAds.add(adId);
+    const offerIds = (offer.items || []).map(String);
+    const reqIds = (request.items || []).map(String);
+    const adSide = offerIds.includes(id) ? "offering" : reqIds.includes(id) ? "requesting" : null;
+    if (!adSide || (side !== "any" && side !== adSide)) continue;
+    matched++;
+    const userKey = userId ?? username;
+    if (one_per_user && seenUsers.has(userKey)) continue;
+    seenUsers.add(userKey);
+    if (out.ads.length >= limit) continue;
+    out.ads.push({
+      ad_id: adId,
+      minutes_ago: ts ? Math.max(0, Math.round((now - ts) / 60)) : undefined,
+      user: username,
+      user_id: userId,
+      side: adSide,
+      offer: { items: offerIds.map(name), value: total(offerIds), robux: offer.robux || undefined },
+      request: { items: reqIds.map(name), value: total(reqIds), tags: request.tags?.length ? request.tags : undefined, robux: request.robux || undefined },
+    });
+  }
+  out.matching_ads = matched;
+  out.unique_users = seenUsers.size;
+  if (!c.env?.ADS) out.note_history = "Ad history store isn't configured; only the live few-minute window is searched.";
 
   // Item page may embed its own ad list; include it if one is found.
   const page = await loadItemPage(it.id, c).catch(() => null);

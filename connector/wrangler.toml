@@ -4,3 +4,15 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 
 # Secret (not in code): MCP_SECRET — the random path segment. Endpoint: /mcp/<MCP_SECRET>
+
+# Trade ad history: a SQLite-backed Durable Object, filled every minute by the cron below.
+[[durable_objects.bindings]]
+name = "ADS"
+class_name = "AdStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AdStore"]
+
+[triggers]
+crons = ["* * * * *"]
